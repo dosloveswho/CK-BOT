@@ -13,7 +13,14 @@ import { ActionRowBuilder as ButtonRow, ButtonBuilder, ButtonStyle } from "disco
 // "combine the information and save the completed application" requirement.
 const pendingPersonalInfo = new Map<
   string,
-  { characterName: string; discordUsername: string; characterAge: string; oocAge: string; factionExperience: string }
+  {
+    characterName: string;
+    discordUsername: string;
+    characterAge: string;
+    oocAge: string;
+    factionExperience: string;
+    agreementMessageId: string | null;
+  }
 >();
 
 function buildMembershipInfoModal(): ModalBuilder {
@@ -88,6 +95,10 @@ export async function handlePersonalInfoModal(interaction: ModalSubmitInteractio
     characterAge,
     oocAge,
     factionExperience: sanitizeText(factionExperience, 1000),
+    // Remembered so we can clear the Agree/Decline buttons on that original
+    // message once the full application is actually submitted, instead of
+    // clearing them prematurely when Agree is first clicked.
+    agreementMessageId: interaction.message?.id ?? null,
   });
 
   // Discord does not allow a modal submission to directly open a second modal;
@@ -191,6 +202,15 @@ export async function handleMembershipInfoModal(interaction: ModalSubmitInteract
     return;
   } finally {
     pendingPersonalInfo.delete(application.id);
+  }
+
+  // Now that the application is actually complete, clear the Agree/Decline
+  // buttons from the original CK agreement message.
+  if (personalInfo.agreementMessageId) {
+    await interaction.channel?.messages
+      .fetch(personalInfo.agreementMessageId)
+      .then((msg) => msg.edit({ components: [] }))
+      .catch(() => undefined);
   }
 
   await interaction.reply({

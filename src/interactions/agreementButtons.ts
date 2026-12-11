@@ -77,12 +77,13 @@ export async function handleAgreeButton(interaction: ButtonInteraction): Promise
     return;
   }
 
-  // The modal must be shown as the direct response to this interaction.
+  // The modal must be shown as the direct response to this interaction. We
+  // deliberately do NOT remove the Agree/Decline buttons here: if the
+  // applicant cancels/closes the modal instead of submitting it, they need
+  // to be able to click Agree again to reopen it. The buttons are only
+  // cleared once the application form is actually submitted (see
+  // handleMembershipInfoModal), or if they click Decline instead.
   await interaction.showModal(buildPersonalInfoModal());
-
-  // Disable the Agree/Decline buttons on the original message (done separately
-  // from the interaction response, since showModal already consumed it).
-  await interaction.message.edit({ components: [] }).catch(() => undefined);
 
   await postToLogChannel(
     interaction.client,
