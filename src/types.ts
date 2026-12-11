@@ -1,4 +1,4 @@
-export type ApplicationStatus = "PENDING" | "APPROVED" | "REJECTED" | "DECLINED";
+export type ApplicationStatus = "PENDING" | "APPROVED" | "REJECTED" | "DECLINED" | "CK";
 export type TicketStatus = "OPEN" | "CLOSED";
 
 export interface ApplicationRow {
@@ -22,6 +22,10 @@ export interface ApplicationRow {
   rejection_reason: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
+  assigned_role_id: string | null;
+  ck_reason: string | null;
+  ck_by: string | null;
+  ck_at: string | null;
   created_at: string;
   updated_at: string;
 }

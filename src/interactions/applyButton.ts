@@ -35,7 +35,37 @@ export async function handleApplyButton(interaction: ButtonInteraction): Promise
   await interaction.deferReply({ ephemeral: true });
 
   try {
-    const existingTicket = await TicketsRepo.findActiveByApplicant(userId);
+    const guild = interaction.guild;
+    if (!guild) {
+      await interaction.editReply({ content: "This action can only be used inside a server." });
+      return;
+    }
+
+    let existingTicket = await TicketsRepo.findActiveByApplicant(userId);
+
+    // Self-heal: if the DB still thinks there's an open ticket but the Discord
+    // channel for it no longer exists (e.g. someone deleted it directly
+    // instead of using Close Ticket), don't leave the applicant stuck forever.
+    // Close out the stale records and let them start a fresh application.
+    if (existingTicket) {
+      const channelStillExists = await guild.channels.fetch(existingTicket.channel_id).catch(() => null);
+      if (!channelStillExists) {
+        logInfo("Found ticket with a missing channel; auto-closing stale records", {
+          userId,
+          channelId: existingTicket.channel_id,
+        });
+        await TicketsRepo.close(existingTicket.channel_id, "system:channel-deleted", null).catch((err) =>
+          logError("Failed to auto-close stale ticket record", err),
+        );
+        if (existingTicket.application_id) {
+          await ApplicationsRepo.markOrphaned(existingTicket.application_id, "Ticket channel was deleted outside the bot.").catch(
+            (err) => logError("Failed to auto-decline stale application record", err),
+          );
+        }
+        existingTicket = null;
+      }
+    }
+
     const existingApplication = await ApplicationsRepo.findActiveByUser(userId);
 
     if (existingTicket || existingApplication) {
@@ -43,12 +73,6 @@ export async function handleApplyButton(interaction: ButtonInteraction): Promise
       await interaction.editReply({
         content: `You already have an ongoing application in ${channelMention}. Please continue there.`,
       });
-      return;
-    }
-
-    const guild = interaction.guild;
-    if (!guild) {
-      await interaction.editReply({ content: "This action can only be used inside a server." });
       return;
     }
 

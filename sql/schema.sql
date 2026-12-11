@@ -22,9 +22,21 @@ create table if not exists applications (
   rejection_reason text,
   reviewed_by text,
   reviewed_at timestamptz,
+  assigned_role_id text,
+  ck_reason text,
+  ck_by text,
+  ck_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- If you already ran this schema before the CK (Character Kill) feature and
+-- the staff-selected auto-role feature were added, run this once against an
+-- existing database instead of the create table above:
+-- alter table applications add column if not exists assigned_role_id text;
+-- alter table applications add column if not exists ck_reason text;
+-- alter table applications add column if not exists ck_by text;
+-- alter table applications add column if not exists ck_at timestamptz;
 
 create index if not exists idx_applications_user_id on applications (user_id);
 create index if not exists idx_applications_status on applications (status);

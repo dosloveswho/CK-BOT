@@ -5,12 +5,23 @@ applications end-to-end: application panel → private ticket → CK Agreement �
 two-step application form → verified-role-only approve/reject/close →
 HTML transcript + logging.
 
+Clicking **Approve** now prompts the staff member to pick a role from a
+dropdown; once picked, the bot approves the application, **grants that role**
+to the applicant, **sets their server nickname to their IC (character) name**,
+DMs them, and logs it. Once an application is **Approved**, staff get a **CK**
+button on that message to Character-Kill the member later — this **removes
+the role that was granted at approval**, posts a status update in the ticket
+channel, DMs the applicant, and logs to the same log channel.
+
 ## 1. Supabase setup
 
 1. Create a Supabase project.
 2. Open the SQL editor and run the contents of `sql/schema.sql`. This creates
    the `applications`, `tickets`, `staff_actions`, and `agreement_acceptances`
-   tables, indexes, and an `updated_at` trigger.
+   tables, indexes, and an `updated_at` trigger. If you already have a
+   database from before the CK feature, instead run just the three `alter
+   table` lines near the top of that file (they're commented, for exactly
+   this situation).
 3. Grab your project's **URL** and **service_role key** (Project Settings → API).
    The service role key is required — the bot runs as a trusted backend and
    bypasses row-level security.
@@ -21,8 +32,13 @@ HTML transcript + logging.
 2. Under **Bot**, enable the **Server Members Intent** and **Message Content
    Intent** (needed for role checks and transcript generation).
 3. Invite the bot to your server with the `applications.commands` and `bot`
-   scopes, and at least: Manage Channels, Manage Messages, Send Messages,
-   Embed Links, Attach Files, Read Message History, View Channels.
+   scopes, and at least: Manage Channels, Manage Messages, Manage Roles,
+   Manage Nicknames, Send Messages, Embed Links, Attach Files, Read Message
+   History, View Channels. Manage Roles and Manage Nicknames are required for
+   the approve-time auto-role and IC-name nickname — also make sure the bot's
+   own role is positioned **above** every role staff might grant on approval,
+   or Discord will silently refuse the role/nickname change (the bot will
+   still tell staff this happened).
 4. Note down:
    - `DISCORD_TOKEN` (Bot → Reset Token)
    - `DISCORD_CLIENT_ID` (General Information → Application ID)
@@ -144,8 +160,9 @@ src/
     applyButton.ts             Apply Now → create ticket
     agreementButtons.ts        Agree / Decline CK agreement
     applicationModals.ts       Two-step application form
-    managementButtons.ts       Approve / open reject modal
+    managementButtons.ts       Approve / open reject modal / open CK modal
     rejectModal.ts             Reject modal submit
+    ckModal.ts                 CK (Character Kill) modal submit
     closeTicket.ts             Close ticket (confirm → transcript → lock down)
   transcripts/
     generateTranscript.ts      HTML transcript generation + upload

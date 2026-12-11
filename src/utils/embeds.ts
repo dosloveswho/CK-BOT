@@ -8,6 +8,7 @@ export const COLORS = {
   rejected: 0xed4245,
   declined: 0x747f8d,
   info: 0x5865f2,
+  ck: 0x992d22,
 } as const;
 
 export function buildPanelEmbed(): EmbedBuilder {
@@ -59,6 +60,8 @@ export function statusColor(status: ApplicationRow["status"]): number {
       return COLORS.rejected;
     case "DECLINED":
       return COLORS.declined;
+    case "CK":
+      return COLORS.ck;
     default:
       return COLORS.pending;
   }
@@ -96,6 +99,15 @@ export function buildApplicationSummaryEmbed(app: ApplicationRow): EmbedBuilder 
   }
   if (app.reviewed_by) {
     embed.addFields({ name: "Reviewed By", value: `<@${app.reviewed_by}>`, inline: true });
+  }
+  if (app.assigned_role_id) {
+    embed.addFields({ name: "Assigned Role", value: `<@&${app.assigned_role_id}>`, inline: true });
+  }
+  if (app.status === "CK" && app.ck_reason) {
+    embed.addFields({ name: "CK Reason", value: app.ck_reason });
+  }
+  if (app.ck_by) {
+    embed.addFields({ name: "CK'd By", value: `<@${app.ck_by}>`, inline: true });
   }
   return embed;
 }

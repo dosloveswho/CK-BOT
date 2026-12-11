@@ -3,8 +3,9 @@ import { CustomIds } from "../customIds";
 import { handleApplyButton } from "../interactions/applyButton";
 import { handleAgreeButton, handleDeclineButton } from "../interactions/agreementButtons";
 import { handlePersonalInfoModal, handleMembershipInfoModal, handleContinueToStep2Button } from "../interactions/applicationModals";
-import { handleApproveButton, openRejectModal } from "../interactions/managementButtons";
+import { handleApproveButton, handleApproveRoleSelect, openRejectModal, openCkModal } from "../interactions/managementButtons";
 import { handleRejectModal } from "../interactions/rejectModal";
+import { handleCkModal } from "../interactions/ckModal";
 import { handleCloseButton, handleCloseConfirmButton, handleCloseCancelButton } from "../interactions/closeTicket";
 import * as setupTicket from "../commands/setupTicket";
 import { logError } from "../utils/logger";
@@ -32,6 +33,8 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
           return void (await handleApproveButton(interaction));
         case CustomIds.rejectButton:
           return void (await openRejectModal(interaction));
+        case CustomIds.ckButton:
+          return void (await openCkModal(interaction));
         case CustomIds.closeButton:
           return void (await handleCloseButton(interaction));
         case CustomIds.closeConfirmButton:
@@ -43,6 +46,13 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
       }
     }
 
+    if (interaction.isRoleSelectMenu()) {
+      if (interaction.customId.startsWith(`${CustomIds.approveRoleSelect}:`)) {
+        return void (await handleApproveRoleSelect(interaction));
+      }
+      return;
+    }
+
     if (interaction.isModalSubmit()) {
       switch (interaction.customId) {
         case CustomIds.personalInfoModal:
@@ -51,6 +61,8 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
           return void (await handleMembershipInfoModal(interaction));
         case CustomIds.rejectModal:
           return void (await handleRejectModal(interaction));
+        case CustomIds.ckModal:
+          return void (await handleCkModal(interaction));
         default:
           return;
       }

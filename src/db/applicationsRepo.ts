@@ -55,6 +55,27 @@ export class ApplicationsRepo {
     if (error) throw new Error(`Failed to mark application declined: ${error.message}`);
   }
 
+  /**
+   * Used only for self-healing: when a ticket's Discord channel was deleted
+   * outside the bot (so the applicant can never reach it again), this closes
+   * out the orphaned application instead of leaving it PENDING forever, which
+   * would otherwise permanently block that user from starting a new one.
+   * Only applies while still PENDING, so it never overwrites a real decision.
+   */
+  static async markOrphaned(applicationId: string, note: string): Promise<void> {
+    const { error } = await supabase
+      .from("applications")
+      .update({
+        status: "DECLINED",
+        rejection_reason: note,
+        reviewed_by: "system",
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq("id", applicationId)
+      .eq("status", "PENDING");
+    if (error) throw new Error(`Failed to mark application orphaned: ${error.message}`);
+  }
+
   static async submitFormData(
     applicationId: string,
     fields: {
@@ -96,13 +117,14 @@ export class ApplicationsRepo {
   }
 
   /** Atomically approve only if currently PENDING. Returns false if it was already decided (prevents double-approve races). */
-  static async approve(applicationId: string, staffId: string, staffUsername: string): Promise<boolean> {
+  static async approve(applicationId: string, staffId: string, staffUsername: string, assignedRoleId: string): Promise<boolean> {
     const { data, error } = await supabase
       .from("applications")
       .update({
         status: "APPROVED",
         reviewed_by: staffId,
         reviewed_at: new Date().toISOString(),
+        assigned_role_id: assignedRoleId,
       })
       .eq("id", applicationId)
       .eq("status", "PENDING")
@@ -130,6 +152,25 @@ export class ApplicationsRepo {
       .maybeSingle();
 
     if (error) throw new Error(`Failed to reject application: ${error.message}`);
+    return !!data;
+  }
+
+  /** Atomically Character-Kill a member only if their application is currently APPROVED. Returns false if someone else already CK'd/changed it. */
+  static async markCk(applicationId: string, staffId: string, reason: string): Promise<boolean> {
+    const { data, error } = await supabase
+      .from("applications")
+      .update({
+        status: "CK",
+        ck_by: staffId,
+        ck_at: new Date().toISOString(),
+        ck_reason: reason,
+      })
+      .eq("id", applicationId)
+      .eq("status", "APPROVED")
+      .select()
+      .maybeSingle();
+
+    if (error) throw new Error(`Failed to CK application: ${error.message}`);
     return !!data;
   }
 }
