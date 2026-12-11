@@ -3,11 +3,12 @@ import { ApplicationsRepo } from "../db/applicationsRepo";
 import { TicketsRepo } from "../db/ticketsRepo";
 import { PermissionHandler } from "../utils/permissions";
 import { CustomIds } from "../customIds";
-import { buildClosedChannelName } from "../utils/channelNaming";
 import { generateAndUploadTranscript, notifyTranscriptFailure } from "../transcripts/generateTranscript";
 import { buildLogEmbed } from "../utils/embeds";
-import { config } from "../config";
 import { logError, postToLogChannel } from "../utils/logger";
+
+/** How long the "this channel will be deleted" notice stays up before the channel is actually removed. */
+const CHANNEL_DELETE_DELAY_MS = 10_000;
 
 /**
  * Shared by the "Close Ticket" button and the /close slash command: both are
@@ -92,48 +93,33 @@ export async function handleCloseConfirmButton(interaction: ButtonInteraction): 
     return;
   }
 
-  try {
-    await channel.setName(buildClosedChannelName(channel.name.replace(/^application-/, "")));
-    await channel.permissionOverwrites.edit(ticket!.applicant_id, {
-      ViewChannel: false,
-    });
-    await channel.permissionOverwrites.edit(config.VERIFIED_ROLE_ID, {
-      ViewChannel: true,
-      SendMessages: true,
-      ReadMessageHistory: true,
-      ManageMessages: true,
-    });
-    await channel.permissionOverwrites.edit(guild.members.me!.id, {
-      ViewChannel: true,
-      SendMessages: true,
-      ReadMessageHistory: true,
-      ManageChannels: true,
-      ManageMessages: true,
-    });
-  } catch (err) {
-    logError("Failed to update channel name/permissions after closing (DB close already recorded)", err);
-  }
-
-  await channel.send({
-    embeds: [
-      buildLogEmbed(
-        "Ticket Closed",
-        {
-          "Closed By": `<@${interaction.user.id}>`,
-          "Closed At": new Date().toISOString(),
-          Transcript: transcriptResult.messageUrl ?? "—",
-        },
-        0x747f8d,
-      ),
-    ],
-  }).catch(() => undefined);
+  // The transcript (generated above) is the permanent record now, so the
+  // channel itself is deleted rather than archived/locked down. A short
+  // notice is posted first so anyone still in the channel sees why it's
+  // about to disappear.
+  await channel
+    .send({
+      embeds: [
+        buildLogEmbed(
+          "Ticket Closed",
+          {
+            "Closed By": `<@${interaction.user.id}>`,
+            "Closed At": new Date().toISOString(),
+            Transcript: transcriptResult.messageUrl ?? "—",
+            Note: `This channel will be deleted in ${Math.round(CHANNEL_DELETE_DELAY_MS / 1000)} seconds.`,
+          },
+          0x747f8d,
+        ),
+      ],
+    })
+    .catch(() => undefined);
 
   await postToLogChannel(
     interaction.client,
     buildLogEmbed(
       "Application Ticket Closed",
       {
-        "Ticket Channel": `<#${channel.id}>`,
+        "Ticket Channel": `#${channel.name}`,
         "Applicant Discord ID": ticket!.applicant_id,
         "Application ID": application?.id ?? "—",
         "Closed By": `<@${interaction.user.id}>`,
@@ -143,5 +129,13 @@ export async function handleCloseConfirmButton(interaction: ButtonInteraction): 
     ),
   );
 
-  await interaction.followUp({ content: "Ticket closed successfully.", ephemeral: true }).catch(() => undefined);
+  await interaction
+    .followUp({ content: "Ticket closed successfully. This channel will be deleted shortly.", ephemeral: true })
+    .catch(() => undefined);
+
+  setTimeout(() => {
+    channel.delete(`Ticket closed by ${interaction.user.tag}`).catch((err) => {
+      logError("Failed to delete ticket channel after closing (DB close already recorded)", err);
+    });
+  }, CHANNEL_DELETE_DELAY_MS);
 }

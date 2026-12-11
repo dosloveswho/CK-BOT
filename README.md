@@ -133,6 +133,13 @@ Since you're pushing to GitHub first and importing into Railway from there:
   log channel fails, the ticket is **not** marked closed in Supabase and the
   channel is left open, with an error surfaced to the staff member so they can
   retry — per spec section VII.C.
+- **Ticket channel is deleted on close, not archived:** once the transcript is
+  successfully uploaded to the log channel and the ticket is marked closed in
+  Supabase, a short "this channel will be deleted" notice is posted and the
+  channel is deleted ~10 seconds later. The transcript in the log channel is
+  the permanent record from that point on. If you'd rather keep closed ticket
+  channels around (renamed/locked instead of deleted), that's a one-line
+  change in `handleCloseConfirmButton` — ask and it can be added back.
 
 ## Project structure
 
@@ -167,7 +174,7 @@ src/
     managementButtons.ts       Approve / open reject modal / open CK modal
     rejectModal.ts             Reject modal submit
     ckModal.ts                 CK (Character Kill) modal submit
-    closeTicket.ts             Close ticket (confirm → transcript → lock down)
+    closeTicket.ts             Close ticket (confirm → transcript → delete channel)
   transcripts/
     generateTranscript.ts      HTML transcript generation + upload
 sql/
