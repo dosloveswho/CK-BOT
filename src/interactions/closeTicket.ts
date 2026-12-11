@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, TextChannel } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, TextChannel } from "discord.js";
 import { ApplicationsRepo } from "../db/applicationsRepo";
 import { TicketsRepo } from "../db/ticketsRepo";
 import { PermissionHandler } from "../utils/permissions";
@@ -9,11 +9,17 @@ import { buildLogEmbed } from "../utils/embeds";
 import { config } from "../config";
 import { logError, postToLogChannel } from "../utils/logger";
 
-export async function handleCloseButton(interaction: ButtonInteraction): Promise<void> {
+/**
+ * Shared by the "Close Ticket" button and the /close slash command: both are
+ * just different ways to reach the same confirm/cancel prompt, and the actual
+ * close logic (handleCloseConfirmButton) re-validates everything server-side
+ * regardless of how it was reached.
+ */
+async function promptCloseConfirmation(interaction: ButtonInteraction | ChatInputCommandInteraction): Promise<void> {
   const guild = interaction.guild;
   if (!guild) return;
 
-  const ticket = await TicketsRepo.getByChannelId(interaction.channelId);
+  const ticket = await TicketsRepo.getByChannelId(interaction.channelId ?? "");
   const permCheck = await PermissionHandler.validateStaffAction(guild, interaction.user.id, ticket);
   if (!permCheck.allowed) {
     await interaction.reply({ content: permCheck.reason ?? "You are not permitted to do this.", ephemeral: true });
@@ -30,6 +36,15 @@ export async function handleCloseButton(interaction: ButtonInteraction): Promise
       ),
     ],
   });
+}
+
+export async function handleCloseButton(interaction: ButtonInteraction): Promise<void> {
+  await promptCloseConfirmation(interaction);
+}
+
+/** Entry point for the /close slash command. */
+export async function handleCloseCommand(interaction: ChatInputCommandInteraction): Promise<void> {
+  await promptCloseConfirmation(interaction);
 }
 
 export async function handleCloseCancelButton(interaction: ButtonInteraction): Promise<void> {

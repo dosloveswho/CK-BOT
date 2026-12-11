@@ -53,12 +53,15 @@ channel, DMs the applicant, and logs to the same log channel.
 cp .env.example .env
 # fill in every value in .env
 npm install
-npm run deploy-commands   # registers /setup_ticket to your guild
+npm run deploy-commands   # registers /setup_ticket and /close to your guild
 npm run dev                # or: npm run build && npm run start
 ```
 
 Then, in the channel you want the panel in, run `/setup_ticket` as an
-administrator.
+administrator. Staff (anyone with `VERIFIED_ROLE_ID`) can run `/close` inside
+any open ticket channel as an alternative to clicking the "Close Ticket"
+button — both show the same confirm/cancel prompt and go through the same
+server-side permission check.
 
 ## 4. Deploying: GitHub → Railway
 
@@ -153,6 +156,7 @@ src/
     logger.ts
   commands/
     setupTicket.ts             /setup_ticket
+    closeTicket.ts             /close
   handlers/
     interactionRouter.ts       Dispatches all button/modal/command interactions
     restoreTickets.ts          Startup sanity check for open tickets

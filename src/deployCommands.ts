@@ -1,10 +1,11 @@
 import { REST, Routes } from "discord.js";
 import { config } from "./config";
 import * as setupTicket from "./commands/setupTicket";
+import * as closeTicket from "./commands/closeTicket";
 
 async function main() {
   const rest = new REST({ version: "10" }).setToken(config.DISCORD_TOKEN);
-  const body = [setupTicket.data.toJSON()];
+  const body = [setupTicket.data.toJSON(), closeTicket.data.toJSON()];
 
   // Guild-scoped registration: instant propagation, ideal while iterating.
   // Switch to Routes.applicationCommands(config.DISCORD_CLIENT_ID) for global commands later.
