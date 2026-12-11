@@ -1,0 +1,135 @@
+import { supabase } from "./supabaseClient";
+import { ApplicationRow, ApplicationStatus } from "../types";
+
+export class ApplicationsRepo {
+  /** Create a new PENDING application shell as soon as a ticket is opened. */
+  static async create(userId: string, username: string): Promise<ApplicationRow> {
+    const { data, error } = await supabase
+      .from("applications")
+      .insert({ user_id: userId, username, status: "PENDING" as ApplicationStatus })
+      .select()
+      .single();
+
+    if (error || !data) {
+      throw new Error(`Failed to create application: ${error?.message ?? "unknown error"}`);
+    }
+    return data as ApplicationRow;
+  }
+
+  static async getById(id: string): Promise<ApplicationRow | null> {
+    const { data, error } = await supabase.from("applications").select("*").eq("id", id).maybeSingle();
+    if (error) throw new Error(`Failed to fetch application ${id}: ${error.message}`);
+    return (data as ApplicationRow) ?? null;
+  }
+
+  /** Any application for this user that is still actionable (not approved/rejected/declined-closed). */
+  static async findActiveByUser(userId: string): Promise<ApplicationRow | null> {
+    const { data, error } = await supabase
+      .from("applications")
+      .select("*")
+      .eq("user_id", userId)
+      .in("status", ["PENDING"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) throw new Error(`Failed to check active applications for ${userId}: ${error.message}`);
+    return (data as ApplicationRow) ?? null;
+  }
+
+  static async markAgreementAccepted(applicationId: string, version: string, timestampIso: string): Promise<void> {
+    const { error } = await supabase
+      .from("applications")
+      .update({
+        agreement_accepted: true,
+        agreement_version: version,
+        agreement_timestamp: timestampIso,
+      })
+      .eq("id", applicationId);
+
+    if (error) throw new Error(`Failed to record agreement acceptance: ${error.message}`);
+  }
+
+  static async markDeclined(applicationId: string): Promise<void> {
+    const { error } = await supabase.from("applications").update({ status: "DECLINED" }).eq("id", applicationId);
+    if (error) throw new Error(`Failed to mark application declined: ${error.message}`);
+  }
+
+  static async submitFormData(
+    applicationId: string,
+    fields: {
+      characterName: string;
+      discordUsername: string;
+      characterAge: number | null;
+      oocAge: number | null;
+      factionExperience: string;
+      applicationReason: string;
+      recruiter: string;
+      serverExperience: string;
+      characterSuitability: string;
+      signature: string;
+    },
+  ): Promise<ApplicationRow> {
+    const { data, error } = await supabase
+      .from("applications")
+      .update({
+        character_name: fields.characterName,
+        discord_username: fields.discordUsername,
+        character_age: fields.characterAge,
+        ooc_age: fields.oocAge,
+        faction_experience: fields.factionExperience,
+        application_reason: fields.applicationReason,
+        recruiter: fields.recruiter,
+        server_experience: fields.serverExperience,
+        character_suitability: fields.characterSuitability,
+        signature: fields.signature,
+        status: "PENDING",
+      })
+      .eq("id", applicationId)
+      .select()
+      .single();
+
+    if (error || !data) {
+      throw new Error(`Failed to save submitted application: ${error?.message ?? "unknown error"}`);
+    }
+    return data as ApplicationRow;
+  }
+
+  /** Atomically approve only if currently PENDING. Returns false if it was already decided (prevents double-approve races). */
+  static async approve(applicationId: string, staffId: string, staffUsername: string): Promise<boolean> {
+    const { data, error } = await supabase
+      .from("applications")
+      .update({
+        status: "APPROVED",
+        reviewed_by: staffId,
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq("id", applicationId)
+      .eq("status", "PENDING")
+      .select()
+      .maybeSingle();
+
+    if (error) throw new Error(`Failed to approve application: ${error.message}`);
+    void staffUsername;
+    return !!data;
+  }
+
+  /** Atomically reject only if currently PENDING. Returns false if already decided. */
+  static async reject(applicationId: string, staffId: string, reason: string): Promise<boolean> {
+    const { data, error } = await supabase
+      .from("applications")
+      .update({
+        status: "REJECTED",
+        reviewed_by: staffId,
+        reviewed_at: new Date().toISOString(),
+        rejection_reason: reason,
+      })
+      .eq("id", applicationId)
+      .eq("status", "PENDING")
+      .select()
+      .maybeSingle();
+
+    if (error) throw new Error(`Failed to reject application: ${error.message}`);
+    return !!data;
+  }
+}
