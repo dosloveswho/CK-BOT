@@ -28,6 +28,11 @@ export function hasPendingPersonalInfo(applicationId: string): boolean {
   return pendingPersonalInfo.has(applicationId);
 }
 
+/** Discards saved step-1 answers, e.g. when a declined application is reopened and must start over. */
+export function clearPendingPersonalInfo(applicationId: string): void {
+  pendingPersonalInfo.delete(applicationId);
+}
+
 /**
  * Points the saved step-1 answers at a newer copy of the agreement message, so
  * its Agree/Decline buttons are the ones cleared when the form is finally

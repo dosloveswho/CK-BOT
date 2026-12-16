@@ -68,7 +68,9 @@ of 2" button) goes missing, they can run `/resend` inside their ticket to get it
 back. Staff can run it on the applicant's behalf. It re-posts the agreement
 buttons, removes the stale older copies, and — if the applicant already
 finished step 1 — also gives them a fresh private Step 2 button. It does
-nothing once the application has been submitted or decided. **After pulling
+nothing once the application has been submitted, approved, rejected or CK'd.
+If the applicant clicked **Decline**, `/resend` reopens the application (and
+logs it) so they can change their answer. **After pulling
 this update, run `npm run deploy-commands` again so Discord learns about
 `/resend`.**
 

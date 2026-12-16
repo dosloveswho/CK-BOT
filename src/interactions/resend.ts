@@ -3,8 +3,14 @@ import { ApplicationsRepo } from "../db/applicationsRepo";
 import { TicketsRepo } from "../db/ticketsRepo";
 import { PermissionHandler } from "../utils/permissions";
 import { buildAgreementMessage, clearStaleAgreementButtons } from "../utils/agreementMessage";
-import { logError, logInfo } from "../utils/logger";
-import { buildContinueToStep2Row, hasPendingPersonalInfo, setPendingAgreementMessageId } from "./applicationModals";
+import { buildLogEmbed } from "../utils/embeds";
+import { logError, logInfo, postToLogChannel } from "../utils/logger";
+import {
+  buildContinueToStep2Row,
+  clearPendingPersonalInfo,
+  hasPendingPersonalInfo,
+  setPendingAgreementMessageId,
+} from "./applicationModals";
 
 /** Stops /resend from being spammed (each use pings the applicant). Keyed by channel. */
 const RESEND_COOLDOWN_MS = 15_000;
@@ -14,6 +20,10 @@ const lastResendAt = new Map<string, number>();
  * /resend — re-posts the "Agree and Continue" / "Decline" buttons in the
  * current ticket, for when they've gone missing or the applicant backed out
  * of the form. Usable by the ticket's applicant, or by staff on their behalf.
+ *
+ * An applicant who clicked Decline can use it too: the application is reopened
+ * (DECLINED -> PENDING) and they get the buttons again, so they can change
+ * their answer. Approved / rejected / CK'd applications are final.
  *
  * If the applicant has already finished step 1 (answers still held in
  * memory), they additionally get a fresh private "Continue: Step 2 of 2"
@@ -59,11 +69,12 @@ export async function handleResendCommand(interaction: ChatInputCommandInteracti
     await interaction.editReply({ content: "I couldn't find the application record. Please contact staff." });
     return;
   }
-  if (application.status !== "PENDING") {
+  const wasDeclined = application.status === "DECLINED";
+  if (application.status !== "PENDING" && !wasDeclined) {
     await interaction.editReply({ content: "This application has already been decided, so there is nothing to resend." });
     return;
   }
-  if (application.character_name) {
+  if (!wasDeclined && application.character_name) {
     await interaction.editReply({ content: "This application has already been submitted, so there is no form button to resend." });
     return;
   }
@@ -76,6 +87,45 @@ export async function handleResendCommand(interaction: ChatInputCommandInteracti
     return;
   }
   lastResendAt.set(channel.id, now);
+
+  if (wasDeclined) {
+    const formAlreadySubmitted = !!application.character_name;
+    let reopened: boolean;
+    try {
+      reopened = await ApplicationsRepo.reopenDeclined(application.id, { resetAgreement: !formAlreadySubmitted });
+    } catch (err) {
+      lastResendAt.delete(channel.id);
+      logError("Failed to reopen declined application", err);
+      await interaction.editReply({ content: "I couldn't reopen the application. Please try again or contact staff." });
+      return;
+    }
+    if (!reopened) {
+      lastResendAt.delete(channel.id);
+      await interaction.editReply({ content: "This application's status just changed. Please try again." });
+      return;
+    }
+
+    // Any step-1 answers saved before the decline are stale; the applicant must
+    // go back through Agree so the agreement can't be skipped.
+    clearPendingPersonalInfo(application.id);
+
+    await postToLogChannel(
+      interaction.client,
+      buildLogEmbed("Application Reopened After Decline", {
+        Applicant: `<@${ticket.applicant_id}>`,
+        "Reopened By": `<@${interaction.user.id}>`,
+        "Application ID": application.id,
+        "Ticket Channel": `<#${channel.id}>`,
+      }),
+    );
+
+    if (formAlreadySubmitted) {
+      // Declined after the form was completed: nothing for the applicant to
+      // redo, the submitted application is simply back in staff's queue.
+      await interaction.editReply({ content: "The application has been reopened. The form was already submitted, so staff can review it as normal." });
+      return;
+    }
+  }
 
   // Send the new copy first, and only then tidy up the old ones, so a failed
   // send can never leave the applicant with no button at all.
@@ -110,5 +160,9 @@ export async function handleResendCommand(interaction: ChatInputCommandInteracti
     return;
   }
 
-  await interaction.editReply({ content: "I've posted the buttons again below." });
+  await interaction.editReply({
+    content: wasDeclined
+      ? "The declined application has been reopened. I've posted the buttons again below so the applicant can change their answer."
+      : "I've posted the buttons again below.",
+  });
 }

@@ -127,7 +127,7 @@ export async function handleDeclineButton(interaction: ButtonInteraction): Promi
   }
 
   await interaction.reply({
-    content: "You have declined the CK Agreement. Your application will not proceed. A staff member may still review or close this ticket.",
+    content: "You have declined the CK Agreement. Your application will not proceed. A staff member may still review or close this ticket. If you change your mind, use `/resend` to get the buttons back.",
   });
   await interaction.message.edit({ components: [] }).catch(() => undefined);
 

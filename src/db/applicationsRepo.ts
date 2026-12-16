@@ -56,6 +56,32 @@ export class ApplicationsRepo {
   }
 
   /**
+   * Lets an applicant who declined the CK agreement change their mind (used by
+   * /resend). Atomic: only flips DECLINED back to PENDING, so it can never
+   * touch an approved/rejected/CK'd application. The agreement fields are
+   * reset so clicking Agree again records a fresh acceptance; the earlier
+   * decline stays in agreement_acceptances as history. Pass
+   * `resetAgreement: false` if the form was already submitted, so the
+   * original acceptance is kept. Returns false if the application was not
+   * DECLINED any more.
+   */
+  static async reopenDeclined(applicationId: string, options: { resetAgreement: boolean }): Promise<boolean> {
+    const { data, error } = await supabase
+      .from("applications")
+      .update({
+        status: "PENDING" as ApplicationStatus,
+        ...(options.resetAgreement ? { agreement_accepted: false, agreement_version: null, agreement_timestamp: null } : {}),
+      })
+      .eq("id", applicationId)
+      .eq("status", "DECLINED")
+      .select()
+      .maybeSingle();
+
+    if (error) throw new Error(`Failed to reopen declined application: ${error.message}`);
+    return !!data;
+  }
+
+  /**
    * Used only for self-healing: when a ticket's Discord channel was deleted
    * outside the bot (so the applicant can never reach it again), this closes
    * out the orphaned application instead of leaving it PENDING forever, which
