@@ -70,7 +70,9 @@ buttons, removes the stale older copies, and — if the applicant already
 finished step 1 — also gives them a fresh private Step 2 button. It does
 nothing once the application has been submitted, approved, rejected or CK'd.
 If the applicant clicked **Decline**, `/resend` reopens the application (and
-logs it) so they can change their answer. **After pulling
+logs it) so they can change their answer. If the ticket's application record is missing
+(for example, the row was deleted in Supabase), `/resend` creates a fresh one and
+relinks it to the ticket. **After pulling
 this update, run `npm run deploy-commands` again so Discord learns about
 `/resend`.**
 

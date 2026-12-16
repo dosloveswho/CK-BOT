@@ -1,6 +1,7 @@
 import { ChatInputCommandInteraction, TextChannel } from "discord.js";
 import { ApplicationsRepo } from "../db/applicationsRepo";
 import { TicketsRepo } from "../db/ticketsRepo";
+import { ApplicationRow } from "../types";
 import { PermissionHandler } from "../utils/permissions";
 import { buildAgreementMessage, clearStaleAgreementButtons } from "../utils/agreementMessage";
 import { buildLogEmbed } from "../utils/embeds";
@@ -16,6 +17,15 @@ import {
 const RESEND_COOLDOWN_MS = 15_000;
 const lastResendAt = new Map<string, number>();
 
+/** Returns the seconds left on this channel's cooldown, or 0 (and starts a new one) if /resend may go ahead. */
+function startCooldown(channelId: string): number {
+  const now = Date.now();
+  const last = lastResendAt.get(channelId) ?? 0;
+  if (now - last < RESEND_COOLDOWN_MS) return Math.ceil((RESEND_COOLDOWN_MS - (now - last)) / 1000);
+  lastResendAt.set(channelId, now);
+  return 0;
+}
+
 /**
  * /resend — re-posts the "Agree and Continue" / "Decline" buttons in the
  * current ticket, for when they've gone missing or the applicant backed out
@@ -24,6 +34,10 @@ const lastResendAt = new Map<string, number>();
  * An applicant who clicked Decline can use it too: the application is reopened
  * (DECLINED -> PENDING) and they get the buttons again, so they can change
  * their answer. Approved / rejected / CK'd applications are final.
+ *
+ * If the ticket's application record is missing (e.g. its row was deleted from
+ * the database, which unlinks it from the ticket), a fresh PENDING record is
+ * created and linked, so the ticket isn't stuck.
  *
  * If the applicant has already finished step 1 (answers still held in
  * memory), they additionally get a fresh private "Continue: Step 2 of 2"
@@ -64,11 +78,57 @@ export async function handleResendCommand(interaction: ChatInputCommandInteracti
     return;
   }
 
-  const application = ticket.application_id ? await ApplicationsRepo.getById(ticket.application_id) : null;
+  let application = ticket.application_id ? await ApplicationsRepo.getById(ticket.application_id) : null;
+  let cooldownStarted = false;
+  let recreated = false;
+
   if (!application) {
-    await interaction.editReply({ content: "I couldn't find the application record. Please contact staff." });
-    return;
+    // The record is gone. Rebuild a fresh one instead of leaving the ticket stuck.
+    const secondsLeft = startCooldown(channel.id);
+    if (secondsLeft > 0) {
+      await interaction.editReply({ content: `Please wait ${secondsLeft}s before using /resend again.` });
+      return;
+    }
+    cooldownStarted = true;
+
+    let created: ApplicationRow;
+    try {
+      const applicantUsername = isApplicant
+        ? interaction.user.username
+        : ((await interaction.client.users.fetch(ticket.applicant_id).catch(() => null))?.username ?? "unknown");
+      created = await ApplicationsRepo.create(ticket.applicant_id, applicantUsername);
+    } catch (err) {
+      lastResendAt.delete(channel.id);
+      logError("Failed to recreate missing application record", err);
+      await interaction.editReply({ content: "The application record is missing and I couldn't create a new one. Please contact staff." });
+      return;
+    }
+
+    try {
+      await TicketsRepo.setApplicationId(channel.id, created.id);
+    } catch (err) {
+      // Don't leave a PENDING row behind that would block the applicant from ever applying again.
+      await ApplicationsRepo.markOrphaned(created.id, "Could not link recreated record to its ticket.").catch(() => undefined);
+      lastResendAt.delete(channel.id);
+      logError("Failed to link recreated application to ticket", err);
+      await interaction.editReply({ content: "The application record is missing and I couldn't relink a new one. Please contact staff." });
+      return;
+    }
+
+    application = created;
+    recreated = true;
+
+    await postToLogChannel(
+      interaction.client,
+      buildLogEmbed("Application Record Recreated", {
+        Applicant: `<@${ticket.applicant_id}>`,
+        "Recreated By": `<@${interaction.user.id}>`,
+        "New Application ID": created.id,
+        "Ticket Channel": `<#${channel.id}>`,
+      }),
+    );
   }
+
   const wasDeclined = application.status === "DECLINED";
   if (application.status !== "PENDING" && !wasDeclined) {
     await interaction.editReply({ content: "This application has already been decided, so there is nothing to resend." });
@@ -79,14 +139,13 @@ export async function handleResendCommand(interaction: ChatInputCommandInteracti
     return;
   }
 
-  const now = Date.now();
-  const last = lastResendAt.get(channel.id) ?? 0;
-  if (now - last < RESEND_COOLDOWN_MS) {
-    const secondsLeft = Math.ceil((RESEND_COOLDOWN_MS - (now - last)) / 1000);
-    await interaction.editReply({ content: `Please wait ${secondsLeft}s before using /resend again.` });
-    return;
+  if (!cooldownStarted) {
+    const secondsLeft = startCooldown(channel.id);
+    if (secondsLeft > 0) {
+      await interaction.editReply({ content: `Please wait ${secondsLeft}s before using /resend again.` });
+      return;
+    }
   }
-  lastResendAt.set(channel.id, now);
 
   if (wasDeclined) {
     const formAlreadySubmitted = !!application.character_name;
@@ -161,8 +220,10 @@ export async function handleResendCommand(interaction: ChatInputCommandInteracti
   }
 
   await interaction.editReply({
-    content: wasDeclined
-      ? "The declined application has been reopened. I've posted the buttons again below so the applicant can change their answer."
-      : "I've posted the buttons again below.",
+    content: recreated
+      ? "This ticket's application record was missing, so I created a fresh one and posted the buttons again below."
+      : wasDeclined
+        ? "The declined application has been reopened. I've posted the buttons again below so the applicant can change their answer."
+        : "I've posted the buttons again below.",
   });
 }

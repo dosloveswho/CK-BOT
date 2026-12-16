@@ -71,6 +71,12 @@ export class TicketsRepo {
     return !!data;
   }
 
+  /** Re-links a ticket to an application record (used by /resend when the original record was deleted). */
+  static async setApplicationId(channelId: string, applicationId: string): Promise<void> {
+    const { error } = await supabase.from("tickets").update({ application_id: applicationId }).eq("channel_id", channelId);
+    if (error) throw new Error(`Failed to link application to ticket: ${error.message}`);
+  }
+
   static async setTranscriptUrl(channelId: string, transcriptUrl: string): Promise<void> {
     const { error } = await supabase.from("tickets").update({ transcript_url: transcriptUrl }).eq("channel_id", channelId);
     if (error) throw new Error(`Failed to save transcript URL: ${error.message}`);
