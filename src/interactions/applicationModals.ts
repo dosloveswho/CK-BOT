@@ -49,6 +49,8 @@ export function buildPersonalInfoModal(): ModalBuilder {
 // Holds personal-info answers between modal 1 and modal 2, keyed by application ID.
 // Not persisted to Supabase until the full submission is complete, matching the
 // "combine the information and save the completed application" requirement.
+// Used for the existing-ticket flow (e.g. /resend reopening a declined
+// application, or re-clicking "Agree and Continue" in-ticket).
 const pendingPersonalInfo = new Map<
   string,
   {
@@ -58,6 +60,24 @@ const pendingPersonalInfo = new Map<
     oocAge: string;
     factionExperience: string;
     agreementMessageId: string | null;
+  }
+>();
+
+/**
+ * Same purpose as pendingPersonalInfo, but for the brand-new Apply Now flow:
+ * step 1 and step 2 are both answered before any ticket/application exists,
+ * so there's no application ID yet to key on - the Discord user ID is used
+ * instead. Cleared once step 2 is submitted (ticket/application get created
+ * at that point) or if the applicant never finishes and starts over.
+ */
+const pendingNewApplicantInfo = new Map<
+  string,
+  {
+    characterName: string;
+    discordUsername: string;
+    characterAge: string;
+    oocAge: string;
+    factionExperience: string;
   }
 >();
 
@@ -177,12 +197,11 @@ async function handlePersonalInfoModalForExistingTicket(
 }
 
 /**
- * Apply Now flow: the applicant filled out step 1 before any ticket existed.
- * Validate the form first (so a bad submission never creates an empty
- * channel), then create the ticket, auto-record the CK Agreement acceptance,
- * and post the agreement/rules message into the new ticket channel so the
- * rules are still shown and kept as a record - just no longer gating the
- * form itself.
+ * Apply Now flow: the applicant is filling out step 1 before any ticket
+ * exists. No ticket, application row, or anything else is created yet -
+ * exactly like step 2 (handled below once both steps are done), this just
+ * validates the form and hands back the "Continue: Step 2 of 2" button right
+ * here, so the applicant never has to go looking inside a ticket for it.
  */
 async function handlePersonalInfoModalForNewApplicant(interaction: ModalSubmitInteraction): Promise<void> {
   const guild = interaction.guild;
@@ -211,6 +230,62 @@ async function handlePersonalInfoModalForNewApplicant(interaction: ModalSubmitIn
     return;
   }
 
+  pendingNewApplicantInfo.set(userId, fields);
+
+  // Discord does not allow a modal submission to directly open a second
+  // modal; a message component interaction (a button click) is required, so
+  // step 1 ends with a button that opens step 2's modal - same as the
+  // in-ticket flow, just surfaced here instead of waiting for a ticket.
+  await interaction.reply({
+    content: "Step 1 saved. Click below to continue to step 2 of the application.",
+    ephemeral: true,
+    components: [buildContinueToStep2Row()],
+  });
+}
+
+/**
+ * Step 2 submission for the brand-new Apply Now flow (no ticket existed when
+ * step 1 and step 2 were answered). This is the point where the ticket
+ * channel and application record are actually created, the CK Agreement
+ * acceptance is auto-recorded (the rules were already shown up front), and
+ * the completed application is posted straight into the new ticket for
+ * staff - mirroring what used to happen in two separate places (ticket
+ * creation after step 1, form submission after step 2).
+ */
+async function handleMembershipInfoModalForNewApplicant(
+  interaction: ModalSubmitInteraction,
+  personalInfo: { characterName: string; discordUsername: string; characterAge: string; oocAge: string; factionExperience: string },
+): Promise<void> {
+  const guild = interaction.guild;
+  if (!guild) {
+    await interaction.reply({ content: "This action can only be used inside a server.", ephemeral: true });
+    return;
+  }
+
+  const userId = interaction.user.id;
+  const membershipFields = readMembershipInfoFields(interaction);
+  if (!membershipFields) return;
+
+  const signatureCheck = checkSignature(membershipFields.signature, personalInfo.characterName);
+  if (signatureCheck) {
+    await interaction.reply({ content: signatureCheck, ephemeral: true });
+    return;
+  }
+
+  // Re-check for a race, same reasoning as step 1.
+  const [existingTicket, existingApplication] = await Promise.all([
+    TicketsRepo.findActiveByApplicant(userId),
+    ApplicationsRepo.findActiveByUser(userId),
+  ]);
+  if (existingTicket || existingApplication) {
+    const channelMention = existingTicket ? `<#${existingTicket.channel_id}>` : "your existing ticket";
+    await interaction.reply({
+      content: `You already have an ongoing application in ${channelMention}. Please continue there.`,
+      ephemeral: true,
+    });
+    return;
+  }
+
   await interaction.deferReply({ ephemeral: true });
 
   const created = await createTicketChannel(guild, interaction.user);
@@ -226,10 +301,32 @@ async function handlePersonalInfoModalForNewApplicant(interaction: ModalSubmitIn
   const channel = created.channel;
 
   let applicationId: string;
+  let saved;
   try {
     const application = await ApplicationsRepo.create(userId, interaction.user.username);
     applicationId = application.id;
     await TicketsRepo.create(channel.id, userId, applicationId);
+
+    // The rules were already presented up front (the application-center
+    // message/embed), so agreement is recorded automatically here rather
+    // than requiring a separate in-ticket click - but the CK Agreement text
+    // and an audit trail are still posted into the ticket for the record.
+    const timestampIso = new Date().toISOString();
+    await ApplicationsRepo.markAgreementAccepted(applicationId, config.AGREEMENT_VERSION, timestampIso);
+    await AgreementRepo.record(applicationId, userId, config.AGREEMENT_VERSION, true);
+
+    saved = await ApplicationsRepo.submitFormData(applicationId, {
+      characterName: personalInfo.characterName,
+      discordUsername: personalInfo.discordUsername,
+      characterAge: parsePositiveInt(personalInfo.characterAge),
+      oocAge: parsePositiveInt(personalInfo.oocAge),
+      factionExperience: personalInfo.factionExperience,
+      applicationReason: membershipFields.applicationReason,
+      recruiter: membershipFields.recruiter,
+      serverExperience: membershipFields.serverExperience,
+      characterSuitability: membershipFields.characterSuitability,
+      signature: membershipFields.signature,
+    });
   } catch (err) {
     logError("Failed to persist application/ticket, rolling back channel", err);
     await channel.delete("Rollback: database insert failed after channel creation").catch(() => undefined);
@@ -237,34 +334,27 @@ async function handlePersonalInfoModalForNewApplicant(interaction: ModalSubmitIn
       content: "Something went wrong saving your application. Please try again, or contact staff if this persists.",
     });
     return;
-  }
-
-  // The rules were already presented up front (the application-center
-  // message/embed), so agreement is recorded automatically here rather than
-  // requiring a separate in-ticket click - but the CK Agreement text and an
-  // audit trail are still posted into the ticket, and Decline is still
-  // available if the applicant changes their mind.
-  const timestampIso = new Date().toISOString();
-  try {
-    await ApplicationsRepo.markAgreementAccepted(applicationId, config.AGREEMENT_VERSION, timestampIso);
-    await AgreementRepo.record(applicationId, userId, config.AGREEMENT_VERSION, true);
-  } catch (err) {
-    logError("Failed to record auto-accepted agreement for new application", err);
+  } finally {
+    pendingNewApplicantInfo.delete(userId);
   }
 
   const agreementMessage = await channel.send(buildAgreementMessage(userId));
-
-  pendingPersonalInfo.set(applicationId, {
-    ...fields,
-    agreementMessageId: agreementMessage.id,
-  });
+  // Already auto-accepted above, so there's nothing left to decide - clear
+  // the Agree/Decline buttons immediately instead of leaving them live.
+  await agreementMessage.edit({ components: [] }).catch(() => undefined);
 
   await channel.send({
-    content: "Step 1 saved. Click below to continue to step 2 of the application.",
-    components: [buildContinueToStep2Row()],
+    embeds: [buildApplicationSummaryEmbed(saved)],
+    components: [
+      new ButtonRow<ButtonBuilder>().addComponents(
+        new ButtonBuilder().setCustomId(CustomIds.approveButton).setLabel("Approve Application").setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId(CustomIds.rejectButton).setLabel("Reject Application").setStyle(ButtonStyle.Danger),
+        new ButtonBuilder().setCustomId(CustomIds.closeButton).setLabel("Close Ticket").setStyle(ButtonStyle.Secondary),
+      ),
+    ],
   });
 
-  await interaction.editReply({ content: `Your application ticket has been created: ${channel}` });
+  await interaction.editReply({ content: `Your application has been submitted: ${channel}` });
 
   logInfo("Application ticket created from direct signup form", { userId, channelId: channel.id, applicationId });
   await postToLogChannel(
@@ -274,6 +364,15 @@ async function handlePersonalInfoModalForNewApplicant(interaction: ModalSubmitIn
       "Applicant Discord ID": userId,
       "Ticket Channel": `<#${channel.id}>`,
       "Application ID": applicationId,
+    }),
+  );
+  await postToLogChannel(
+    interaction.client,
+    buildLogEmbed("Application Submitted", {
+      Applicant: `<@${userId}> (${interaction.user.username})`,
+      "Character Name": saved.character_name ?? "—",
+      "Application ID": applicationId,
+      "Ticket Channel": `<#${channel.id}>`,
     }),
   );
 }
@@ -313,9 +412,63 @@ async function readPersonalInfoFields(interaction: ModalSubmitInteraction): Prom
   };
 }
 
+type MembershipInfoFields = {
+  applicationReason: string;
+  recruiter: string;
+  serverExperience: string;
+  characterSuitability: string;
+  signature: string;
+};
+
+/** Reads and validates step-2 fields (except the signature-matches-name check); replies with the error itself and returns null if invalid. */
+function readMembershipInfoFields(interaction: ModalSubmitInteraction): MembershipInfoFields | null {
+  const applicationReason = interaction.fields.getTextInputValue("applicationReason");
+  const recruiter = interaction.fields.getTextInputValue("recruiter");
+  const serverExperience = interaction.fields.getTextInputValue("serverExperience");
+  const characterSuitability = interaction.fields.getTextInputValue("characterSuitability");
+  const signature = interaction.fields.getTextInputValue("signature");
+
+  const values = [applicationReason, recruiter, serverExperience, characterSuitability, signature];
+  if (values.some(isBlankOrWhitespace)) {
+    void interaction.reply({ content: "All fields are required and cannot be blank or whitespace only.", ephemeral: true });
+    return null;
+  }
+
+  return {
+    applicationReason: sanitizeText(applicationReason, 1000),
+    recruiter: sanitizeText(recruiter, 200),
+    serverExperience: sanitizeText(serverExperience, 200),
+    characterSuitability: sanitizeText(characterSuitability, 1000),
+    signature: sanitizeText(signature, 100),
+  };
+}
+
+/** Returns an error message if the signature doesn't match the Character Name from step 1, otherwise null. */
+function checkSignature(signature: string, characterName: string): string | null {
+  const expectedSignature = characterName.trim().toLowerCase();
+  if (signature.trim().toLowerCase() !== expectedSignature) {
+    return `Your signature must exactly match the Character Name you provided ("${characterName}").`;
+  }
+  return null;
+}
+
 export async function handleContinueToStep2Button(interaction: ButtonInteraction): Promise<void> {
   const ticket = await TicketsRepo.getByChannelId(interaction.channelId ?? "");
-  if (!ticket || !PermissionHandler.isTicketOwner(interaction.user.id, ticket)) {
+
+  if (!ticket) {
+    // No ticket yet - this is the Apply Now flow, answered before a ticket exists.
+    if (!pendingNewApplicantInfo.has(interaction.user.id)) {
+      await interaction.reply({
+        content: "Your step 1 answers were not found (they may have expired). Please restart from Apply Now.",
+        ephemeral: true,
+      });
+      return;
+    }
+    await interaction.showModal(buildMembershipInfoModal());
+    return;
+  }
+
+  if (!PermissionHandler.isTicketOwner(interaction.user.id, ticket)) {
     await interaction.reply({ content: "Only the applicant who opened this ticket can continue this form.", ephemeral: true });
     return;
   }
@@ -334,7 +487,22 @@ export async function handleContinueToStep2Button(interaction: ButtonInteraction
 
 export async function handleMembershipInfoModal(interaction: ModalSubmitInteraction): Promise<void> {
   const ticket = await TicketsRepo.getByChannelId(interaction.channelId ?? "");
-  if (!ticket || !PermissionHandler.isTicketOwner(interaction.user.id, ticket)) {
+
+  if (!ticket) {
+    // No ticket yet - this is the Apply Now flow completing step 2.
+    const personalInfo = pendingNewApplicantInfo.get(interaction.user.id);
+    if (!personalInfo) {
+      await interaction.reply({
+        content: "Your session for step 1 expired or was not found. Please use Apply Now again to restart the form.",
+        ephemeral: true,
+      });
+      return;
+    }
+    await handleMembershipInfoModalForNewApplicant(interaction, personalInfo);
+    return;
+  }
+
+  if (!PermissionHandler.isTicketOwner(interaction.user.id, ticket)) {
     await interaction.reply({ content: "Only the applicant who opened this ticket can submit this form.", ephemeral: true });
     return;
   }
@@ -360,24 +528,12 @@ export async function handleMembershipInfoModal(interaction: ModalSubmitInteract
     return;
   }
 
-  const applicationReason = interaction.fields.getTextInputValue("applicationReason");
-  const recruiter = interaction.fields.getTextInputValue("recruiter");
-  const serverExperience = interaction.fields.getTextInputValue("serverExperience");
-  const characterSuitability = interaction.fields.getTextInputValue("characterSuitability");
-  const signature = interaction.fields.getTextInputValue("signature");
+  const membershipFields = readMembershipInfoFields(interaction);
+  if (!membershipFields) return;
 
-  const values = [applicationReason, recruiter, serverExperience, characterSuitability, signature];
-  if (values.some(isBlankOrWhitespace)) {
-    await interaction.reply({ content: "All fields are required and cannot be blank or whitespace only.", ephemeral: true });
-    return;
-  }
-
-  const expectedSignature = personalInfo.characterName.trim().toLowerCase();
-  if (signature.trim().toLowerCase() !== expectedSignature) {
-    await interaction.reply({
-      content: `Your signature must exactly match the Character Name you provided ("${personalInfo.characterName}").`,
-      ephemeral: true,
-    });
+  const signatureError = checkSignature(membershipFields.signature, personalInfo.characterName);
+  if (signatureError) {
+    await interaction.reply({ content: signatureError, ephemeral: true });
     return;
   }
 
@@ -389,11 +545,11 @@ export async function handleMembershipInfoModal(interaction: ModalSubmitInteract
       characterAge: parsePositiveInt(personalInfo.characterAge),
       oocAge: parsePositiveInt(personalInfo.oocAge),
       factionExperience: personalInfo.factionExperience,
-      applicationReason: sanitizeText(applicationReason, 1000),
-      recruiter: sanitizeText(recruiter, 200),
-      serverExperience: sanitizeText(serverExperience, 200),
-      characterSuitability: sanitizeText(characterSuitability, 1000),
-      signature: sanitizeText(signature, 100),
+      applicationReason: membershipFields.applicationReason,
+      recruiter: membershipFields.recruiter,
+      serverExperience: membershipFields.serverExperience,
+      characterSuitability: membershipFields.characterSuitability,
+      signature: membershipFields.signature,
     });
   } catch {
     await interaction.reply({ content: "Failed to save your application. Please try again or contact staff.", ephemeral: true });

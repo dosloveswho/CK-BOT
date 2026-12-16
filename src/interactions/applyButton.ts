@@ -10,12 +10,14 @@ import { logError, logInfo } from "../utils/logger";
 const inFlight = new Set<string>();
 
 /**
- * Apply Now now opens the application form (step 1) directly as the response
- * to this click, instead of first creating a ticket channel and making the
- * applicant click "Agree and Continue" there. The CK Agreement rules are
- * still shown and recorded - they're just surfaced in the ticket channel
- * (and recorded as accepted) once the ticket is created at the end of step 1,
- * instead of gating the form up front. See handlePersonalInfoModal.
+ * Apply Now opens the application form (step 1) directly as the response to
+ * this click, instead of first creating a ticket channel. Step 2 is also
+ * answered right here (via the "Continue: Step 2 of 2" button on the step-1
+ * reply) before any ticket exists - no need to go looking for a button
+ * inside a ticket. The CK Agreement rules are still shown and recorded -
+ * they're just surfaced in the ticket channel (and recorded as accepted)
+ * once the ticket is created at the end of step 2, instead of gating the
+ * form up front. See handlePersonalInfoModal / handleMembershipInfoModal.
  *
  * Discord requires showModal() to be the direct, un-deferred response to the
  * interaction, so the duplicate-application checks below have to happen
