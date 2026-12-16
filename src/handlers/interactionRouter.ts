@@ -9,6 +9,7 @@ import { handleCkModal } from "../interactions/ckModal";
 import { handleCloseButton, handleCloseConfirmButton, handleCloseCancelButton } from "../interactions/closeTicket";
 import * as setupTicket from "../commands/setupTicket";
 import * as closeTicketCommand from "../commands/closeTicket";
+import * as resendCommand from "../commands/resend";
 import { logError } from "../utils/logger";
 
 export async function routeInteraction(interaction: Interaction): Promise<void> {
@@ -18,6 +19,8 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
         await setupTicket.execute(interaction);
       } else if (interaction.commandName === "close") {
         await closeTicketCommand.execute(interaction);
+      } else if (interaction.commandName === "resend") {
+        await resendCommand.execute(interaction);
       }
       return;
     }

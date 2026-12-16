@@ -53,7 +53,7 @@ channel, DMs the applicant, and logs to the same log channel.
 cp .env.example .env
 # fill in every value in .env
 npm install
-npm run deploy-commands   # registers /setup_ticket and /close to your guild
+npm run deploy-commands   # registers /setup_ticket, /close and /resend to your guild
 npm run dev                # or: npm run build && npm run start
 ```
 
@@ -62,6 +62,15 @@ administrator. Staff (anyone with `VERIFIED_ROLE_ID`) can run `/close` inside
 any open ticket channel as an alternative to clicking the "Close Ticket"
 button — both show the same confirm/cancel prompt and go through the same
 server-side permission check.
+
+If an applicant's "Agree and Continue" button (or the private "Continue: Step 2
+of 2" button) goes missing, they can run `/resend` inside their ticket to get it
+back. Staff can run it on the applicant's behalf. It re-posts the agreement
+buttons, removes the stale older copies, and — if the applicant already
+finished step 1 — also gives them a fresh private Step 2 button. It does
+nothing once the application has been submitted or decided. **After pulling
+this update, run `npm run deploy-commands` again so Discord learns about
+`/resend`.**
 
 ## 4. Deploying: GitHub → Railway
 
@@ -161,14 +170,17 @@ src/
     sanitize.ts
     channelNaming.ts
     logger.ts
+    agreementMessage.ts        CK agreement message builder + stale-button cleanup
   commands/
     setupTicket.ts             /setup_ticket
     closeTicket.ts             /close
+    resend.ts                  /resend
   handlers/
     interactionRouter.ts       Dispatches all button/modal/command interactions
     restoreTickets.ts          Startup sanity check for open tickets
   interactions/
     applyButton.ts             Apply Now → create ticket
+    resend.ts                  /resend — re-post the Agree / Step 2 buttons
     agreementButtons.ts        Agree / Decline CK agreement
     applicationModals.ts       Two-step application form
     managementButtons.ts       Approve / open reject modal / open CK modal

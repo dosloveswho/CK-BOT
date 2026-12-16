@@ -23,6 +23,28 @@ const pendingPersonalInfo = new Map<
   }
 >();
 
+/** True if this applicant has finished step 1 and is partway through the form. Used by /resend. */
+export function hasPendingPersonalInfo(applicationId: string): boolean {
+  return pendingPersonalInfo.has(applicationId);
+}
+
+/**
+ * Points the saved step-1 answers at a newer copy of the agreement message, so
+ * its Agree/Decline buttons are the ones cleared when the form is finally
+ * submitted (used when /resend posts a fresh copy mid-application).
+ */
+export function setPendingAgreementMessageId(applicationId: string, messageId: string): void {
+  const pending = pendingPersonalInfo.get(applicationId);
+  if (pending) pending.agreementMessageId = messageId;
+}
+
+/** The "Continue: Step 2 of 2" button row, shared by the step-1 submit reply and /resend. */
+export function buildContinueToStep2Row(): ButtonRow<ButtonBuilder> {
+  return new ButtonRow<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(CustomIds.continueToStep2Button).setLabel("Continue: Step 2 of 2").setStyle(ButtonStyle.Primary),
+  );
+}
+
 function buildMembershipInfoModal(): ModalBuilder {
   const modal = new ModalBuilder().setCustomId(CustomIds.membershipInfoModal).setTitle("Faction Membership Application (2/2)");
 
@@ -107,11 +129,7 @@ export async function handlePersonalInfoModal(interaction: ModalSubmitInteractio
   await interaction.reply({
     content: "Step 1 saved. Click below to continue to step 2 of the application.",
     ephemeral: true,
-    components: [
-      new ButtonRow<ButtonBuilder>().addComponents(
-        new ButtonBuilder().setCustomId(CustomIds.continueToStep2Button).setLabel("Continue: Step 2 of 2").setStyle(ButtonStyle.Primary),
-      ),
-    ],
+    components: [buildContinueToStep2Row()],
   });
 }
 

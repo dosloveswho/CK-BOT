@@ -9,11 +9,9 @@ import { config } from "../config";
 import { ApplicationsRepo } from "../db/applicationsRepo";
 import { TicketsRepo } from "../db/ticketsRepo";
 import { buildApplicationChannelName } from "../utils/channelNaming";
-import { buildCkAgreementEmbed } from "../utils/embeds";
+import { buildAgreementMessage } from "../utils/agreementMessage";
 import { logError, logInfo, postToLogChannel } from "../utils/logger";
 import { buildLogEmbed } from "../utils/embeds";
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
-import { CustomIds } from "../customIds";
 
 // In-memory guard against the same user double-clicking before the first
 // click's DB write has landed. The authoritative check is still the DB query
@@ -157,16 +155,7 @@ export async function handleApplyButton(interaction: ButtonInteraction): Promise
       return;
     }
 
-    await channel.send({
-      content: `<@${userId}>`,
-      embeds: [buildCkAgreementEmbed(config.AGREEMENT_VERSION)],
-      components: [
-        new ActionRowBuilder<ButtonBuilder>().addComponents(
-          new ButtonBuilder().setCustomId(CustomIds.agreeButton).setLabel("Agree and Continue").setStyle(ButtonStyle.Success),
-          new ButtonBuilder().setCustomId(CustomIds.declineButton).setLabel("Decline Agreement").setStyle(ButtonStyle.Danger),
-        ),
-      ],
-    });
+    await channel.send(buildAgreementMessage(userId));
 
     await interaction.editReply({ content: `Your application ticket has been created: ${channel}` });
 
