@@ -1,41 +1,17 @@
-import { ButtonInteraction, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } from "discord.js";
+import { ButtonInteraction } from "discord.js";
 import { config } from "../config";
 import { ApplicationsRepo } from "../db/applicationsRepo";
 import { TicketsRepo } from "../db/ticketsRepo";
 import { AgreementRepo } from "../db/staffActionsRepo";
 import { PermissionHandler } from "../utils/permissions";
-import { CustomIds } from "../customIds";
 import { buildLogEmbed } from "../utils/embeds";
 import { postToLogChannel } from "../utils/logger";
+import { buildPersonalInfoModal } from "./applicationModals";
 
-function buildPersonalInfoModal(): ModalBuilder {
-  const modal = new ModalBuilder().setCustomId(CustomIds.personalInfoModal).setTitle("Faction Membership Application");
-
-  modal.addComponents(
-    new ActionRowBuilder<TextInputBuilder>().addComponents(
-      new TextInputBuilder().setCustomId("characterName").setLabel("Character Name").setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(true),
-    ),
-    new ActionRowBuilder<TextInputBuilder>().addComponents(
-      new TextInputBuilder().setCustomId("discordUsername").setLabel("Discord Username").setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(true),
-    ),
-    new ActionRowBuilder<TextInputBuilder>().addComponents(
-      new TextInputBuilder().setCustomId("characterAge").setLabel("Character Age").setStyle(TextInputStyle.Short).setMaxLength(4).setRequired(true),
-    ),
-    new ActionRowBuilder<TextInputBuilder>().addComponents(
-      new TextInputBuilder().setCustomId("oocAge").setLabel("Real Age (OOC)").setStyle(TextInputStyle.Short).setMaxLength(4).setRequired(true),
-    ),
-    new ActionRowBuilder<TextInputBuilder>().addComponents(
-      new TextInputBuilder()
-        .setCustomId("factionExperience")
-        .setLabel("Previous Faction/Gang Experience")
-        .setStyle(TextInputStyle.Paragraph)
-        .setMaxLength(1000)
-        .setRequired(true),
-    ),
-  );
-
-  return modal;
-}
+// Note: Apply Now no longer routes through here - it opens the form directly
+// (see applyButton.ts / handlePersonalInfoModal). These Agree/Decline
+// handlers are kept for tickets that already exist (e.g. reopened via
+// /resend) where the agreement message with its buttons is still posted.
 
 export async function handleAgreeButton(interaction: ButtonInteraction): Promise<void> {
   const ticket = await TicketsRepo.getByChannelId(interaction.channelId);

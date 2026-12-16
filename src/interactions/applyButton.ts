@@ -1,23 +1,26 @@
-import {
-  ButtonInteraction,
-  ChannelType,
-  OverwriteType,
-  PermissionFlagsBits,
-  TextChannel,
-} from "discord.js";
-import { config } from "../config";
+import { ButtonInteraction } from "discord.js";
 import { ApplicationsRepo } from "../db/applicationsRepo";
 import { TicketsRepo } from "../db/ticketsRepo";
-import { buildApplicationChannelName } from "../utils/channelNaming";
-import { buildAgreementMessage } from "../utils/agreementMessage";
-import { logError, logInfo, postToLogChannel } from "../utils/logger";
-import { buildLogEmbed } from "../utils/embeds";
+import { buildPersonalInfoModal } from "./applicationModals";
+import { logError, logInfo } from "../utils/logger";
 
 // In-memory guard against the same user double-clicking before the first
 // click's DB write has landed. The authoritative check is still the DB query
 // below; this only closes the race window for near-simultaneous clicks.
 const inFlight = new Set<string>();
 
+/**
+ * Apply Now now opens the application form (step 1) directly as the response
+ * to this click, instead of first creating a ticket channel and making the
+ * applicant click "Agree and Continue" there. The CK Agreement rules are
+ * still shown and recorded - they're just surfaced in the ticket channel
+ * (and recorded as accepted) once the ticket is created at the end of step 1,
+ * instead of gating the form up front. See handlePersonalInfoModal.
+ *
+ * Discord requires showModal() to be the direct, un-deferred response to the
+ * interaction, so the duplicate-application checks below have to happen
+ * before we acknowledge the interaction at all.
+ */
 export async function handleApplyButton(interaction: ButtonInteraction): Promise<void> {
   const userId = interaction.user.id;
 
@@ -30,12 +33,11 @@ export async function handleApplyButton(interaction: ButtonInteraction): Promise
   }
 
   inFlight.add(userId);
-  await interaction.deferReply({ ephemeral: true });
 
   try {
     const guild = interaction.guild;
     if (!guild) {
-      await interaction.editReply({ content: "This action can only be used inside a server." });
+      await interaction.reply({ content: "This action can only be used inside a server.", ephemeral: true });
       return;
     }
 
@@ -68,107 +70,17 @@ export async function handleApplyButton(interaction: ButtonInteraction): Promise
 
     if (existingTicket || existingApplication) {
       const channelMention = existingTicket ? `<#${existingTicket.channel_id}>` : "your existing ticket";
-      await interaction.editReply({
+      await interaction.reply({
         content: `You already have an ongoing application in ${channelMention}. Please continue there.`,
+        ephemeral: true,
       });
       return;
     }
 
-    const category = await guild.channels.fetch(config.TICKET_CATEGORY_ID).catch(() => null);
-    if (!category || category.type !== ChannelType.GuildCategory) {
-      await interaction.editReply({
-        content: "The ticket category is not configured correctly. Please contact an administrator.",
-      });
-      logError("TICKET_CATEGORY_ID does not resolve to a valid category channel");
-      return;
-    }
-
-    const channelName = buildApplicationChannelName(interaction.user.username);
-
-    let channel: TextChannel;
-    try {
-      channel = await guild.channels.create({
-        name: channelName,
-        type: ChannelType.GuildText,
-        parent: category.id,
-        permissionOverwrites: [
-          {
-            id: guild.roles.everyone.id,
-            deny: [PermissionFlagsBits.ViewChannel],
-            type: OverwriteType.Role,
-          },
-          {
-            id: userId,
-            allow: [
-              PermissionFlagsBits.ViewChannel,
-              PermissionFlagsBits.SendMessages,
-              PermissionFlagsBits.ReadMessageHistory,
-              PermissionFlagsBits.AttachFiles,
-              PermissionFlagsBits.EmbedLinks,
-            ],
-            type: OverwriteType.Member,
-          },
-          {
-            id: config.VERIFIED_ROLE_ID,
-            allow: [
-              PermissionFlagsBits.ViewChannel,
-              PermissionFlagsBits.SendMessages,
-              PermissionFlagsBits.ReadMessageHistory,
-              PermissionFlagsBits.ManageMessages,
-            ],
-            type: OverwriteType.Role,
-          },
-          {
-            id: guild.members.me!.id,
-            allow: [
-              PermissionFlagsBits.ViewChannel,
-              PermissionFlagsBits.SendMessages,
-              PermissionFlagsBits.ReadMessageHistory,
-              PermissionFlagsBits.ManageChannels,
-              PermissionFlagsBits.ManageMessages,
-              PermissionFlagsBits.AttachFiles,
-              PermissionFlagsBits.EmbedLinks,
-            ],
-            type: OverwriteType.Member,
-          },
-        ],
-      });
-    } catch (err) {
-      logError("Failed to create ticket channel", err);
-      await interaction.editReply({
-        content: "I couldn't create a ticket channel. Please check my permissions or contact an administrator.",
-      });
-      return;
-    }
-
-    let applicationId: string;
-    try {
-      const application = await ApplicationsRepo.create(userId, interaction.user.username);
-      applicationId = application.id;
-      await TicketsRepo.create(channel.id, userId, applicationId);
-    } catch (err) {
-      logError("Failed to persist application/ticket, rolling back channel", err);
-      await channel.delete("Rollback: database insert failed after channel creation").catch(() => undefined);
-      await interaction.editReply({
-        content: "Something went wrong saving your application. Please try again, or contact staff if this persists.",
-      });
-      return;
-    }
-
-    await channel.send(buildAgreementMessage(userId));
-
-    await interaction.editReply({ content: `Your application ticket has been created: ${channel}` });
-
-    logInfo("Application ticket created", { userId, channelId: channel.id, applicationId });
-    await postToLogChannel(
-      interaction.client,
-      buildLogEmbed("Application Created", {
-        Applicant: `<@${userId}> (${interaction.user.username})`,
-        "Applicant Discord ID": userId,
-        "Ticket Channel": `<#${channel.id}>`,
-        "Application ID": applicationId,
-      }),
-    );
+    // Nothing blocking - show the signup form immediately. The ticket channel
+    // (and the posted CK Agreement rules/record) are created once step 1 is
+    // submitted, in handlePersonalInfoModal.
+    await interaction.showModal(buildPersonalInfoModal());
   } finally {
     inFlight.delete(userId);
   }
