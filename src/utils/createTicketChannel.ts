@@ -22,6 +22,19 @@ export async function createTicketChannel(guild: Guild, applicant: User): Promis
 
   const channelName = buildApplicationChannelName(applicant.username);
 
+  const staffRoleOverwrites = [config.VERIFIED_ROLE_ID, config.STAFF_ROLE_ID_2]
+    .filter((id): id is string => !!id)
+    .map((id) => ({
+      id,
+      allow: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.ManageMessages,
+      ],
+      type: OverwriteType.Role as const,
+    }));
+
   try {
     const channel = await guild.channels.create({
       name: channelName,
@@ -44,16 +57,7 @@ export async function createTicketChannel(guild: Guild, applicant: User): Promis
           ],
           type: OverwriteType.Member,
         },
-        {
-          id: config.VERIFIED_ROLE_ID,
-          allow: [
-            PermissionFlagsBits.ViewChannel,
-            PermissionFlagsBits.SendMessages,
-            PermissionFlagsBits.ReadMessageHistory,
-            PermissionFlagsBits.ManageMessages,
-          ],
-          type: OverwriteType.Role,
-        },
+        ...staffRoleOverwrites,
         {
           id: guild.members.me!.id,
           allow: [

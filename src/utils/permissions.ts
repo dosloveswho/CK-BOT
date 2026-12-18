@@ -23,8 +23,19 @@ export class PermissionHandler {
     }
   }
 
+  /**
+   * True if the member holds VERIFIED_ROLE_ID or, when configured, the
+   * optional second staff role (STAFF_ROLE_ID_2). Either role is sufficient
+   * to be treated as staff for ticket/application management.
+   */
   static hasVerifiedRole(member: GuildMember): boolean {
-    return member.roles.cache.has(config.VERIFIED_ROLE_ID);
+    if (member.roles.cache.has(config.VERIFIED_ROLE_ID)) {
+      return true;
+    }
+    if (config.STAFF_ROLE_ID_2 && member.roles.cache.has(config.STAFF_ROLE_ID_2)) {
+      return true;
+    }
+    return false;
   }
 
   /**

@@ -44,6 +44,7 @@ channel, DMs the applicant, and logs to the same log channel.
    - `DISCORD_CLIENT_ID` (General Information → Application ID)
    - `DISCORD_GUILD_ID` (your server ID, Developer Mode → right-click server → Copy ID)
    - `VERIFIED_ROLE_ID` — the role allowed to manage tickets/applications
+   - `STAFF_ROLE_ID_2` (optional) — a second role also allowed to manage tickets/applications
    - `TICKET_CATEGORY_ID` — the category new `application-username` channels go under
    - `APPLICATION_LOG_CHANNEL_ID` — where transcripts + activity logs are posted
 
