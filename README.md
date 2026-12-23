@@ -1,199 +1,201 @@
 # Faction Membership Application & Ticket Bot
 
 TypeScript + discord.js v14 + Supabase PostgreSQL. Manages faction membership
-applications end-to-end: application panel → private ticket → CK Agreement →
-two-step application form → verified-role-only approve/reject/close →
-HTML transcript + logging.
+applications end-to-end:
 
-Clicking **Approve** now prompts the staff member to pick a role from a
-dropdown; once picked, the bot approves the application, **grants that role**
-to the applicant, **sets their server nickname to their IC (character) name**,
-DMs them, and logs it. Once an application is **Approved**, staff get a **CK**
-button on that message to Character-Kill the member later — this **removes
-the role that was granted at approval**, posts a status update in the ticket
-channel, DMs the applicant, and logs to the same log channel.
+1. **Direct-to-form intake:** Clicking **Apply Now** opens the two-step
+   application modal immediately (no ticket channel yet). Step-1 answers are
+   persisted as a TTL-expiring draft in Supabase (`application_drafts`), so
+   restarts don't lose progress and applicants can resume Step 2.
+2. **Sequential private ticket:** After Step 2 is submitted (with `OOC` age
+   `16–99`, `IC` age `18–99`, `Character Name` capped at `32` chars for Discord
+   nicknames, and exact-match signature check ignoring case/extra spaces), the
+   bot allocates a sequential ticket number (`application-<name>-0042`) and
+   creates the private ticket channel.
+3. **Explicit in-ticket CK Agreement consent:** The CK Agreement is posted
+   inside the new ticket with **Agree** / **Decline** buttons. The application
+   is **not** auto-accepted; the summary embed posts with **Approve** disabled
+   until the applicant clicks **Agree**. Clicking **Decline** sets the
+   application to `DECLINED` and disables the decision buttons while keeping
+   **Close Ticket** available.
+4. **Staff review & CK lifecycle:** Staff holding `VERIFIED_ROLE_ID` or
+   `STAFF_ROLE_ID_2` can approve (picking from the `APPROVED_ROLE_IDS`
+   allowlist — grants role, updates nickname, DMs applicant), reject (public
+   in-ticket notice + DM), CK an approved member later (removes granted role),
+   or close the ticket (HTML transcript + status DM + 10-second countdown with
+   **Cancel Close**).
 
 ## 1. Supabase setup
 
 1. Create a Supabase project.
-2. Open the SQL editor and run the contents of `sql/schema.sql`. This creates
-   the `applications`, `tickets`, `staff_actions`, and `agreement_acceptances`
-   tables, indexes, and an `updated_at` trigger. If you already have a
-   database from before the CK feature, instead run just the three `alter
-   table` lines near the top of that file (they're commented, for exactly
-   this situation).
-3. Grab your project's **URL** and **service_role key** (Project Settings → API).
-   The service role key is required — the bot runs as a trusted backend and
-   bypasses row-level security.
+2. Run the SQL script in the Supabase SQL Editor:
+   - **Fresh database:** run `sql/schema.sql`. This creates `applications`,
+     `tickets`, `staff_actions`, `agreement_acceptances`, and
+     `application_drafts`, default-deny **RLS** on all 5 tables, `CHECK`
+     constraints, `ON DELETE RESTRICT` + append-only audit triggers, partial
+     unique indexes, triggers, and transactional RPCs.
+   - **Existing database (upgrading):** run the commented **Step 0 pre-check
+     queries** at the top of `sql/migrations/001_ux_security_hardening.sql`
+     first, resolve any flagged rows (duplicates, NULL audit FKs, out-of-range
+     ages, invalid statuses/timestamps), and then run
+     `sql/migrations/001_ux_security_hardening.sql` **before** deploying the
+     updated bot code.
+3. *(Optional)* If you want oversized HTML transcripts (>9.5 MiB) uploaded to
+   Supabase Storage instead of split into multi-part HTML attachments, create a
+   **private** Storage bucket (no public read access) and set
+   `TRANSCRIPT_STORAGE_BUCKET` to its name. The bot generates 7-day signed URLs.
+4. Copy your project's **URL** and **service_role key** (Project Settings →
+   API). The service-role key is required so the backend bot can bypass
+   default-deny RLS on all tables.
 
 ## 2. Discord setup
 
-1. Create an application + bot user at the Discord Developer Portal.
-2. Under **Bot**, enable the **Server Members Intent** and **Message Content
-   Intent** (needed for role checks and transcript generation).
-3. Invite the bot to your server with the `applications.commands` and `bot`
-   scopes, and at least: Manage Channels, Manage Messages, Manage Roles,
-   Manage Nicknames, Send Messages, Embed Links, Attach Files, Read Message
-   History, View Channels. Manage Roles and Manage Nicknames are required for
-   the approve-time auto-role and IC-name nickname — also make sure the bot's
-   own role is positioned **above** every role staff might grant on approval,
-   or Discord will silently refuse the role/nickname change (the bot will
-   still tell staff this happened).
-4. Note down:
-   - `DISCORD_TOKEN` (Bot → Reset Token)
-   - `DISCORD_CLIENT_ID` (General Information → Application ID)
-   - `DISCORD_GUILD_ID` (your server ID, Developer Mode → right-click server → Copy ID)
-   - `VERIFIED_ROLE_ID` — the role allowed to manage tickets/applications
-   - `STAFF_ROLE_ID_2` (optional) — a second role also allowed to manage tickets/applications
-   - `TICKET_CATEGORY_ID` — the category new `application-username` channels go under
-   - `APPLICATION_LOG_CHANNEL_ID` — where transcripts + activity logs are posted
+1. Create an application + bot user in the Discord Developer Portal.
+2. Under **Bot**, enable:
+   - **Server Members Intent** (required for `guildMemberRemove` alerts when an
+     applicant leaves mid-review).
+   - **Message Content Intent** (required for HTML transcript generation).
+3. Invite the bot with `applications.commands` and `bot` scopes and at least:
+   `Manage Channels`, `Manage Messages`, `Manage Roles`, `Manage Nicknames`,
+   `Send Messages`, `Embed Links`, `Attach Files`, `Read Message History`,
+   `View Channels`. Position the bot's role **above** every role listed in
+   `APPROVED_ROLE_IDS`.
+4. Note your IDs (Developer Mode → Copy ID) and fill in `.env` / Railway
+   Variables (see `.env.example`):
+   - `DISCORD_TOKEN` — Bot token
+   - `DISCORD_CLIENT_ID` — Application ID
+   - `DISCORD_GUILD_ID` — Home server ID (interactions from other guilds/DMs are rejected)
+   - `VERIFIED_ROLE_ID` — Primary staff role allowed to manage tickets/applications
+   - `STAFF_ROLE_ID_2` *(optional)* — Second staff role with the same ticket/application management access (leave blank if unused)
+   - `APPROVED_ROLE_IDS` *(required for approvals)* — Comma-separated allowlist of role IDs staff may assign on approval (if blank, approvals **fail closed**)
+   - `TICKET_CATEGORY_ID` — Category where `application-<name>-0042` channels are created (bot alerts log channel if category hits Discord's 50-channel limit)
+   - `APPLICATION_LOG_CHANNEL_ID` — Guild text/announcement/thread channel for transcripts, activity logs, and operational alerts
+   - `SUPABASE_URL` — `https://` Supabase project URL
+   - `SUPABASE_SERVICE_ROLE_KEY` — Service-role key
+   - `TRANSCRIPT_STORAGE_BUCKET` *(optional)* — Private Supabase Storage bucket for oversized transcripts
+   - `DRAFT_TTL_HOURS` *(optional, default `24`)* — Lifetime of saved Step-1 drafts (`1–720`)
+   - `AGREEMENT_VERSION` *(optional, default `v1.0`)* — Shown on CK Agreement and embeds (normalized to avoid `vv1.0`)
+   - `LOG_LEVEL` *(optional, default `info`)* — `debug | info | warn | error`
+   - `NODE_ENV` *(optional, default `production`)*
 
-## 3. Local configuration
+## 3. Local setup & slash commands
 
 ```bash
 cp .env.example .env
-# fill in every value in .env
+# fill in values in .env
 npm install
-npm run deploy-commands   # registers /setup_ticket, /close and /resend to your guild
-npm run dev                # or: npm run build && npm run start
+npm run deploy-commands   # registers /setup_ticket, /close, and /resend to DISCORD_GUILD_ID
+npm run dev               # or: npm run build && npm run start
 ```
 
-Then, in the channel you want the panel in, run `/setup_ticket` as an
-administrator. Staff (anyone with `VERIFIED_ROLE_ID`) can run `/close` inside
-any open ticket channel as an alternative to clicking the "Close Ticket"
-button — both show the same confirm/cancel prompt and go through the same
-server-side permission check.
+`npm run deploy-commands` **only requires** `DISCORD_TOKEN`,
+`DISCORD_CLIENT_ID`, and `DISCORD_GUILD_ID` (it reads from
+`src/commands/registry.ts` with lazy handler imports, so it does not require
+Supabase or role/channel IDs).
 
-If an applicant's "Agree and Continue" button (or the private "Continue: Step 2
-of 2" button) goes missing, they can run `/resend` inside their ticket to get it
-back. Staff can run it on the applicant's behalf. It re-posts the agreement
-buttons, removes the stale older copies, and — if the applicant already
-finished step 1 — also gives them a fresh private Step 2 button. It does
-nothing once the application has been submitted, approved, rejected or CK'd.
-If the applicant clicked **Decline**, `/resend` reopens the application (and
-logs it) so they can change their answer. If the ticket's application record is missing
-(for example, the row was deleted in Supabase), `/resend` creates a fresh one and
-relinks it to the ticket. **After pulling
-this update, run `npm run deploy-commands` again so Discord learns about
-`/resend`.**
+### Commands
 
-## 4. Deploying: GitHub → Railway
+- **`/setup_ticket [message_id]`** *(Administrator only)* — Posts a new
+  application panel in the current server text, announcement, or thread
+  channel, or edits an existing bot-owned panel message in place when
+  `message_id` is provided.
+- **`/close`** *(Staff: `VERIFIED_ROLE_ID` or `STAFF_ROLE_ID_2`)* — Opens the
+  confirm/cancel close prompt inside an open ticket channel. Closing locks the
+  ticket (`OPEN` → `CLOSING`), uploads the HTML transcript (escaped against
+  script-injection XSS; uploaded to Storage or split into multi-part HTML if
+  >9.5 MiB), sends a brief status DM to the applicant (warning staff if DMs are
+  closed), records `pending_delete_at`, and starts a 10-second countdown with a
+  **Cancel Close** button.
+- **`/resend`** *(Applicant or Staff)* — Inside an `OPEN` ticket, resends
+  missing Agree/Decline buttons (disabling older copies instead of deleting
+  them) and, for the applicant, restores a Step 2 button if a draft exists.
+  **Reopening a `DECLINED` application is staff-only.** Recreating a missing
+  application record is also guarded and logged. `ORPHANED` applications cannot
+  be reopened with `/resend`.
 
-Since you're pushing to GitHub first and importing into Railway from there:
+## 4. Operational behavior & safeguards
 
-1. **Push to GitHub.**
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit: faction application bot"
-   git branch -M main
-   git remote add origin <your-repo-url>
-   git push -u origin main
-   ```
-   `.env` is already in `.gitignore` — don't commit real secrets. Double-check
-   `git status` before your first push.
+- **Manual channel deletion (`channelDelete`):** If someone deletes an `OPEN`
+  or `CLOSING` ticket channel directly in Discord, the bot marks the ticket and
+  its `PENDING` application **`ORPHANED`** (distinct from user-`DECLINED`) and
+  posts an immediate alert to `APPLICATION_LOG_CHANNEL_ID`.
+- **Applicant leaves server (`guildMemberRemove`):** If an applicant leaves
+  while their ticket is `OPEN`, the bot posts a warning embed inside the ticket
+  channel so staff can review it (it does **not** auto-close).
+- **Startup reconciliation & graceful shutdown:**
+  - On `ClientReady`, the bot checks Supabase health, validates configured
+    guild/category/log channel/roles/bot permissions/`APPROVED_ROLE_IDS`, purges
+    expired drafts, checks `OPEN`/`CLOSING` tickets with bounded concurrency
+    (marking only Discord `10003` Unknown Channel as `ORPHANED`, never transient
+    403/429/5xx errors), and sweeps any `CLOSED` tickets with `pending_delete_at`
+    left over from a prior restart.
+  - On `SIGTERM`/`SIGINT`, pending close/sweep timers are cleared and the
+    Discord client is destroyed cleanly; surviving `CLOSED` channels with
+    `pending_delete_at` are picked up on next boot.
+- **Role hierarchy & security:** Approvals enforce `APPROVED_ROLE_IDS`, reject
+  `@everyone`/managed roles, check `role.editable` and
+  `role.position < actingMember.roles.highest.position`, and fetch the
+  applicant member **before** committing approval in Supabase. All
+  applicant-entered markdown/links are escaped in embeds, and log/alert sends
+  use `allowedMentions: { parse: [] }`.
 
-2. **Import into Railway.**
-   - New Project → Deploy from GitHub repo → select this repo.
-   - Railway will detect `package.json` and `railway.json` automatically
-     (Nixpacks builder, `npm ci && npm run build` for the build step,
-     `npm run start` to run it).
+## 5. Deploying: GitHub → Railway
 
-3. **Set environment variables in Railway** (Project → Variables): add every
-   key from `.env.example` with your real values. Do this before the first
-   deploy finishes, or redeploy after adding them.
-
-4. **Register slash commands once.** Railway only runs the `start` command,
-   not `deploy-commands`. Easiest options:
-   - Run `npm run deploy-commands` locally once (it only needs `DISCORD_TOKEN`,
-     `DISCORD_CLIENT_ID`, `DISCORD_GUILD_ID`, which can come from your local
-     `.env`), or
-   - Temporarily add a Railway **one-off/Run command** (or a pre-deploy step,
-     if you're on a plan that supports it) that runs `npm run deploy-commands`.
-
-   Guild commands propagate instantly, so you only need to do this once (and
-   again whenever you add/change a command).
-
-5. **Watch the deploy logs.** On a clean boot you should see:
-   `Logged in as <bot>#0000` followed by the startup open-ticket check.
-
-6. Redeploys on every push to `main` happen automatically once connected.
-
-## Notes on a few judgment calls made while building this
-
-- **Two-step modal, not one continuous flow:** Discord doesn't allow a modal
-  submission to directly trigger a second modal — only a button or slash
-  command interaction can call `showModal`. So after Modal 1 (Personal Info)
-  is submitted, the applicant gets an ephemeral "Continue: Step 2 of 2" button;
-  clicking it opens Modal 2 (Membership Info). This is the standard discord.js
-  workaround for >5-field forms.
-- **Signature validation:** the bot requires the "Signature (Full Character
-  Name)" field to match the "Character Name" field (case-insensitive). This
-  wasn't explicitly required by the spec — if you'd rather it be a free-text
-  field with no matching check, remove the check in
-  `src/interactions/applicationModals.ts` (`handleMembershipInfoModal`).
-- **In-memory step-1 cache:** answers from Modal 1 are held in memory only
-  until Modal 2 is submitted (not written to Supabase until the full
-  application is complete, per the spec's "combine the information and save
-  the completed application"). If the bot restarts between Modal 1 and Modal
-  2, the applicant is asked to restart from "Agree and Continue" — this is a
-  few seconds of form re-entry, not data loss, since nothing was persisted yet.
-- **Permission checks are always server-side and always re-fetched:** every
-  staff action (`approve`, `reject`, `close`, and the close-confirmation step)
-  re-fetches the acting member's roles from Discord and re-checks ticket
-  status immediately before acting — never cached, never inferred from which
-  buttons are visible.
-- **Transcript failure handling:** if transcript generation or upload to the
-  log channel fails, the ticket is **not** marked closed in Supabase and the
-  channel is left open, with an error surfaced to the staff member so they can
-  retry — per spec section VII.C.
-- **Ticket channel is deleted on close, not archived:** once the transcript is
-  successfully uploaded to the log channel and the ticket is marked closed in
-  Supabase, a short "this channel will be deleted" notice is posted and the
-  channel is deleted ~10 seconds later. The transcript in the log channel is
-  the permanent record from that point on. If you'd rather keep closed ticket
-  channels around (renamed/locked instead of deleted), that's a one-line
-  change in `handleCloseConfirmButton` — ask and it can be added back.
+1. Push to GitHub (`.env` and `.env.*` except `.env.example` are gitignored).
+2. Import the repo into Railway (uses `railway.json`: Nixpacks builder,
+   `npm run build`, `npm run start`).
+3. Add all required variables from `.env.example` in **Railway → Variables**
+   (make sure `APPROVED_ROLE_IDS` is populated before approving applications).
+4. Run `npm run deploy-commands` locally (or via a one-off command) whenever
+   slash commands are added or updated.
+5. Watch startup logs (structured JSON lines) for `Logged in as <bot>` followed
+   by `Startup open-ticket check complete`.
 
 ## Project structure
 
-```
+```text
 src/
-  config.ts                  Env loading + validation (zod)
-  types.ts                   Shared row/result types
-  customIds.ts                Button/modal custom ID constants
-  index.ts                    Bot entry point
-  deployCommands.ts           One-off slash command registration script
-  db/
-    supabaseClient.ts
-    applicationsRepo.ts
-    ticketsRepo.ts
-    staffActionsRepo.ts        (also exports AgreementRepo)
-  utils/
-    permissions.ts             Centralized server-side permission handler
-    embeds.ts
-    sanitize.ts
-    channelNaming.ts
-    logger.ts
-    agreementMessage.ts        CK agreement message builder + stale-button cleanup
+  config.ts                   Env parsing + validation (zod)
+  types.ts                    Shared row/status/RPC types
+  customIds.ts                Static + bound dynamic custom ID helpers & modal fields
+  index.ts                    Entry point, lifecycle events, graceful shutdown
+  deployCommands.ts           Standalone guild slash command registration
   commands/
-    setupTicket.ts             /setup_ticket
-    closeTicket.ts             /close
-    resend.ts                  /resend
+    registry.ts               Single command registry (shared by router & deploy)
+    setupTicket.ts            /setup_ticket [message_id]
+    closeTicket.ts            /close
+    resend.ts                 /resend
+  db/
+    supabaseClient.ts         Supabase client (10s timeout, error formatting, health check)
+    applicationsRepo.ts       Application CRUD + atomic RPC transitions
+    ticketsRepo.ts            Ticket lifecycle, sequential numbering, pending-delete sweep
+    staffActionsRepo.ts       Typed StaffActionsRepo + AgreementRepo
+    draftsRepo.ts             TTL-backed Step-1 draft persistence
   handlers/
-    interactionRouter.ts       Dispatches all button/modal/command interactions
-    restoreTickets.ts          Startup sanity check for open tickets
+    interactionRouter.ts      Guild-locked dispatcher with full error/deferred handling
+    restoreTickets.ts         Startup preflight, orphan reconciliation & pending-delete sweep
   interactions/
-    applyButton.ts             Apply Now → create ticket
-    resend.ts                  /resend — re-post the Agree / Step 2 buttons
-    agreementButtons.ts        Agree / Decline CK agreement
-    applicationModals.ts       Two-step application form
-    managementButtons.ts       Approve / open reject modal / open CK modal
-    rejectModal.ts             Reject modal submit
-    ckModal.ts                 CK (Character Kill) modal submit
-    closeTicket.ts             Close ticket (confirm → transcript → delete channel)
+    applyButton.ts            Apply Now → direct Modal 1 / Resume Step 2
+    applicationModals.ts      2-step form, drafts, ticket allocation, in-ticket CK prompt
+    agreementButtons.ts       In-ticket Agree / Decline (updates summary & enables Approve)
+    managementButtons.ts      Approve role select (allowlisted), Reject/CK modal launchers
+    rejectModal.ts            Reject submission + public notice + DM
+    ckModal.ts                CK submission + role removal + notice + DM
+    closeTicket.ts            Lock → transcript → DM → 10s countdown + Cancel Close
+    resend.ts                 Resend buttons / staff-only reopen declined
+    _shared.ts                Shared auth/loading/embed/modal helpers
   transcripts/
-    generateTranscript.ts      HTML transcript generation + upload
+    generateTranscript.ts     XSS-hardened HTML transcripts (Storage or multi-part fallback)
+  utils/
+    permissions.ts            Centralized staff auth + validateApprovalRole
+    embeds.ts                 Limit-safe embeds, escaped fields, timestamps, status badges
+    sanitize.ts               Input normalization, markdown/link escaping, bounded ints
+    channelNaming.ts          Sequential ticket & transcript filenames
+    logger.ts                 JSON structured logger with secret redaction
+    agreementMessage.ts       CK Agreement message builder + disable-in-place cleanup
+    createTicketChannel.ts    Preflighted channel creator (50-channel guard, strict perms)
 sql/
-  schema.sql                   Run this in Supabase first
+  schema.sql                  Fresh-install schema, RLS, triggers, RPCs
+  migrations/
+    001_ux_security_hardening.sql  Pre-checks + idempotent upgrade migration
 ```

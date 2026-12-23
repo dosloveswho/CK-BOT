@@ -1,18 +1,18 @@
-import { ChatInputCommandInteraction, SlashCommandBuilder } from "discord.js";
-import { handleCloseCommand } from "../interactions/closeTicket";
+import { ChatInputCommandInteraction, InteractionContextType, SlashCommandBuilder } from "discord.js";
 
 export const data = new SlashCommandBuilder()
   .setName("close")
-  .setDescription("Close this application ticket (staff only).")
-  .setDMPermission(false);
+  .setDescription("Close this application ticket (staff roles only).")
+  .setContexts(InteractionContextType.Guild);
 
 /**
- * No setDefaultMemberPermissions restriction here: "staff" in this bot means
- * holding VERIFIED_ROLE_ID, a server-specific role rather than a Discord
- * permission bit, so it can't be expressed at the command-permissions level.
- * handleCloseCommand re-validates that server-side immediately, exactly like
- * every other staff action in this bot (see PermissionHandler.validateStaffAction).
+ * No setDefaultMemberPermissions restriction: "staff" means holding either
+ * VERIFIED_ROLE_ID or (when configured) STAFF_ROLE_ID_2, which are
+ * server-specific roles rather than a Discord permission bit.
+ * handleCloseTicketCommand re-validates that server-side immediately via
+ * PermissionHandler.validateStaffAction.
  */
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
-  await handleCloseCommand(interaction);
+  const { handleCloseTicketCommand } = await import("../interactions/closeTicket");
+  await handleCloseTicketCommand(interaction);
 }

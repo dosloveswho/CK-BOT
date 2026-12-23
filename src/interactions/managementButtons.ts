@@ -1,158 +1,285 @@
 import {
-  ButtonInteraction,
-  ModalBuilder,
-  TextInputBuilder,
-  TextInputStyle,
   ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
+  ButtonInteraction,
+  MessageFlags,
   RoleSelectMenuBuilder,
   RoleSelectMenuInteraction,
 } from "discord.js";
+import { config } from "../config";
+import {
+  buildApproveRoleSelectId,
+  buildCkModalId,
+  buildRejectModalId,
+  MODAL_FIELDS,
+  parseApproveRoleSelectId,
+} from "../customIds";
 import { ApplicationsRepo } from "../db/applicationsRepo";
-import { TicketsRepo } from "../db/ticketsRepo";
-import { StaffActionsRepo } from "../db/staffActionsRepo";
-import { PermissionHandler } from "../utils/permissions";
-import { CustomIds } from "../customIds";
-import { buildApplicationSummaryEmbed, buildLogEmbed } from "../utils/embeds";
+import { buildLogEmbed, COLORS, formatDiscordTimestamp } from "../utils/embeds";
 import { logError, postToLogChannel } from "../utils/logger";
+import { validateApprovalRole } from "../utils/permissions";
+import { escapeMarkdownAndLinks, truncateSafe } from "../utils/sanitize";
+import {
+  buildApplicationReviewMessage,
+  buildReasonModal,
+  CHARACTER_NAME_MAX_LENGTH,
+  editMessageByIdSafe,
+  fetchTargetMemberDetailed,
+  isGuildTextSendable,
+  loadAuthorizedStaffContext,
+  safeRespondEphemeral,
+  sendMemberDmSafe,
+} from "./_shared";
 
 /**
- * Clicking "Approve Application" no longer approves immediately: the staff
- * member first has to pick which role the applicant should receive. The
- * actual approval (DB write, role grant, nickname, DM, log) happens in
- * handleApproveRoleSelect once a role is chosen.
+ * Step 1 of approval: validates staff authorization, PENDING state, explicit
+ * CK Agreement acceptance, and role allowlist config, then prompts staff to
+ * choose an allowlisted faction role.
  */
 export async function handleApproveButton(interaction: ButtonInteraction): Promise<void> {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
   const guild = interaction.guild;
-  if (!guild) return;
-
-  const ticket = await TicketsRepo.getByChannelId(interaction.channelId);
-  const permCheck = await PermissionHandler.validateStaffAction(guild, interaction.user.id, ticket);
-  if (!permCheck.allowed) {
-    await interaction.reply({ content: permCheck.reason ?? "You are not permitted to do this.", ephemeral: true });
+  const channelId = interaction.channelId;
+  if (!guild || !channelId) {
+    await safeRespondEphemeral(interaction, "This action can only be used inside a server ticket channel.");
     return;
   }
 
-  const application = ticket!.application_id ? await ApplicationsRepo.getById(ticket!.application_id) : null;
-  if (!application) {
-    await interaction.reply({ content: "Application record not found.", ephemeral: true });
-    return;
-  }
-  if (application.status !== "PENDING") {
-    await interaction.reply({ content: `This application is already ${application.status}.`, ephemeral: true });
+  const ctx = await loadAuthorizedStaffContext(guild, interaction.user.id, channelId, {
+    allowedStatuses: ["PENDING"],
+    wrongStatusMessage: (status) => `This application is already ${status}.`,
+  });
+  if (!ctx.ok) {
+    await safeRespondEphemeral(interaction, ctx.reason);
     return;
   }
 
-  // The original embed/buttons message has to be edited once approval is
-  // finalized, but that happens on a *different* interaction (the role
-  // select below), so its message ID is threaded through the select menu's
-  // custom ID.
-  await interaction.reply({
-    content: "Select the role to grant this applicant upon approval:",
-    ephemeral: true,
+  const application = ctx.application!;
+  if (!application.agreement_accepted) {
+    await safeRespondEphemeral(
+      interaction,
+      "This applicant has not accepted the CK Agreement yet. They must click **Agree and Continue** before this application can be approved.",
+    );
+    return;
+  }
+
+  if (config.APPROVED_ROLE_IDS.length === 0) {
+    await safeRespondEphemeral(
+      interaction,
+      "Approval roles are not configured. An administrator must set `APPROVED_ROLE_IDS` before applications can be approved.",
+    );
+    return;
+  }
+
+  await interaction.editReply({
+    content: "Select the allowlisted faction role to grant this applicant upon approval:",
     components: [
       new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(
         new RoleSelectMenuBuilder()
-          .setCustomId(`${CustomIds.approveRoleSelect}:${interaction.message.id}`)
-          .setPlaceholder("Select a role…")
+          .setCustomId(buildApproveRoleSelectId(application.id, interaction.message.id))
+          .setPlaceholder("Select an approved faction role…")
           .setMinValues(1)
           .setMaxValues(1),
       ),
     ],
+    allowedMentions: { parse: [] },
   });
 }
 
+/**
+ * Step 2 of approval: re-validates staff auth, bound application/message IDs,
+ * CK Agreement acceptance, role allowlist/hierarchy, and applicant presence in
+ * the guild *before* atomically committing APPROVED to Supabase.
+ */
 export async function handleApproveRoleSelect(interaction: RoleSelectMenuInteraction): Promise<void> {
+  await interaction.deferUpdate();
+
   const guild = interaction.guild;
-  if (!guild) return;
-
-  const originalMessageId = interaction.customId.split(":").pop();
-
-  const ticket = await TicketsRepo.getByChannelId(interaction.channelId ?? "");
-  const permCheck = await PermissionHandler.validateStaffAction(guild, interaction.user.id, ticket);
-  if (!permCheck.allowed) {
-    await interaction.update({ content: permCheck.reason ?? "You are not permitted to do this.", components: [] });
+  const channelId = interaction.channelId;
+  if (!guild || !channelId) {
+    await interaction.followUp({
+      content: "This action can only be used inside a server ticket channel.",
+      flags: MessageFlags.Ephemeral,
+      allowedMentions: { parse: [] },
+    });
     return;
   }
 
-  const application = ticket!.application_id ? await ApplicationsRepo.getById(ticket!.application_id) : null;
-  if (!application) {
-    await interaction.update({ content: "Application record not found.", components: [] });
+  const parsed = parseApproveRoleSelectId(interaction.customId);
+  if (!parsed) {
+    await interaction.editReply({
+      content: "This approval menu is invalid or outdated. Please click **Approve Application** again.",
+      components: [],
+      allowedMentions: { parse: [] },
+    });
     return;
   }
-  if (application.status !== "PENDING") {
-    await interaction.update({ content: `This application is already ${application.status}.`, components: [] });
+
+  const ctx = await loadAuthorizedStaffContext(guild, interaction.user.id, channelId, {
+    expectedApplicationId: parsed.applicationId,
+    allowedStatuses: ["PENDING"],
+    wrongStatusMessage: (status) => `This application is already ${status}.`,
+  });
+  if (!ctx.ok) {
+    await interaction.editReply({ content: ctx.reason, components: [], allowedMentions: { parse: [] } });
+    return;
+  }
+
+  const application = ctx.application!;
+  if (!application.agreement_accepted) {
+    await interaction.editReply({
+      content: "This applicant has not accepted the CK Agreement yet. They must accept it before approval.",
+      components: [],
+      allowedMentions: { parse: [] },
+    });
     return;
   }
 
   const roleId = interaction.values[0];
-  const role = guild.roles.cache.get(roleId) ?? (await guild.roles.fetch(roleId).catch(() => null));
-  if (!role) {
-    await interaction.update({ content: "That role could not be found. Please try approving again.", components: [] });
+  let botMember;
+  try {
+    botMember = await guild.members.fetchMe();
+  } catch (err) {
+    logError("Failed to fetch bot member during approval role validation", err, { guildId: guild.id });
+    await interaction.editReply({
+      content: "Could not verify my own server permissions right now. Please try again.",
+      components: [],
+      allowedMentions: { parse: [] },
+    });
     return;
   }
 
-  await interaction.update({ content: `Approving with role **${role.name}**…`, components: [] });
+  const roleCheck = await validateApprovalRole(guild, ctx.member, botMember, roleId, config.APPROVED_ROLE_IDS);
+  if (!roleCheck.allowed) {
+    await interaction.editReply({
+      content: roleCheck.reason,
+      components: [],
+      allowedMentions: { parse: [] },
+    });
+    return;
+  }
 
-  const approved = await ApplicationsRepo.approve(application.id, interaction.user.id, interaction.user.username, roleId);
+  // Verify the applicant is still in the server BEFORE committing APPROVED to Supabase.
+  const targetFetch = await fetchTargetMemberDetailed(guild, application.user_id);
+  if (targetFetch.status === "not_found") {
+    await interaction.editReply({
+      content: "The applicant is no longer in this server, so their application cannot be approved. Consider rejecting or closing this ticket.",
+      components: [],
+      allowedMentions: { parse: [] },
+    });
+    return;
+  }
+  if (targetFetch.status === "error") {
+    await interaction.editReply({
+      content: "Could not verify the applicant's server membership due to a temporary Discord error. Please try again.",
+      components: [],
+      allowedMentions: { parse: [] },
+    });
+    return;
+  }
+
+  const applicantMember = targetFetch.member;
+  const role = roleCheck.role;
+  const safeRoleName = escapeMarkdownAndLinks(role.name);
+
+  let approved: boolean;
+  try {
+    approved = await ApplicationsRepo.approve(
+      application.id,
+      interaction.user.id,
+      interaction.user.username,
+      role.id,
+      role.name,
+    );
+  } catch (err) {
+    logError("Failed to approve application in database", err, { applicationId: application.id, roleId: role.id });
+    await interaction.editReply({
+      content: "Failed to save the approval in the database. No role or nickname was changed — please try again.",
+      components: [],
+      allowedMentions: { parse: [] },
+    });
+    return;
+  }
+
   if (!approved) {
-    await interaction.followUp({ content: "This application was already decided by someone else.", ephemeral: true });
+    await interaction.editReply({
+      content: "This application was already decided or its agreement status changed. Please check the latest message.",
+      components: [],
+      allowedMentions: { parse: [] },
+    });
     return;
   }
 
-  await StaffActionsRepo.record(application.id, interaction.user.id, interaction.user.username, "APPROVED", `Role: ${role.name}`);
+  await interaction.editReply({
+    content: `Approved with role **${safeRoleName}**. Applying role, nickname, and notifications…`,
+    components: [],
+    allowedMentions: { parse: [] },
+  });
 
   const updated = await ApplicationsRepo.getById(application.id);
-
   const notes: string[] = [];
 
   try {
-    const applicantMember = await guild.members.fetch(application.user_id);
-
-    try {
-      await applicantMember.roles.add(roleId);
-    } catch (err) {
-      logError("Failed to assign role to approved applicant (check bot permissions/role hierarchy)", err);
-      notes.push(`⚠️ Could not assign the **${role.name}** role — check the bot's permissions and role position.`);
-    }
-
-    if (updated?.character_name) {
-      try {
-        await applicantMember.setNickname(updated.character_name);
-      } catch (err) {
-        logError("Failed to set nickname to IC name for approved applicant (check bot permissions/role hierarchy)", err);
-        notes.push(`⚠️ Could not set their nickname to "${updated.character_name}" — check the bot's permissions and role position.`);
-      }
-    }
-
-    await applicantMember.send(
-      `Your membership application${updated?.character_name ? ` for **${updated.character_name}**` : ""} has been **APPROVED**. Welcome to the faction!`,
-    );
+    await applicantMember.roles.add(role.id, `Application approved by ${interaction.user.username} (${interaction.user.id})`);
   } catch (err) {
-    logError("Failed to DM applicant about approval (likely DMs closed)", err);
+    logError("Failed to assign approved role (check bot permissions/role hierarchy)", err, {
+      applicationId: application.id,
+      roleId: role.id,
+    });
+    notes.push(`⚠️ Could not assign role **${safeRoleName}** — please grant it manually and check bot role position.`);
   }
 
-  if (originalMessageId) {
-    await interaction.channel?.messages
-      .fetch(originalMessageId)
-      .then((msg) =>
-        updated
-          ? msg.edit({
-              embeds: [buildApplicationSummaryEmbed(updated)],
-              components: [
-                new ActionRowBuilder<ButtonBuilder>().addComponents(
-                  new ButtonBuilder().setCustomId(CustomIds.ckButton).setLabel("CK Member").setStyle(ButtonStyle.Danger),
-                ),
-              ],
-            })
-          : undefined,
-      )
-      .catch((err) => logError("Failed to update original application message after approval", err));
+  if (updated?.character_name) {
+    const desiredNickname = truncateSafe(updated.character_name, CHARACTER_NAME_MAX_LENGTH, "");
+    if (updated.character_name.length > CHARACTER_NAME_MAX_LENGTH) {
+      notes.push(`ℹ️ Character name exceeded 32 chars; nickname was truncated to "${escapeMarkdownAndLinks(desiredNickname)}".`);
+    }
+    try {
+      await applicantMember.setNickname(desiredNickname, `Application approved by ${interaction.user.username} (${interaction.user.id})`);
+    } catch (err) {
+      logError("Failed to set approved applicant nickname", err, {
+        applicationId: application.id,
+        userId: application.user_id,
+      });
+      notes.push(
+        `⚠️ Could not set nickname to "${escapeMarkdownAndLinks(desiredNickname)}" — check bot permissions/role hierarchy (or if the user is the server owner).`,
+      );
+    }
   }
 
-  if (notes.length) {
-    await interaction.followUp({ content: notes.join("\n"), ephemeral: true }).catch(() => undefined);
+  const dmResult = await sendMemberDmSafe(
+    applicantMember,
+    `Your faction membership application${updated?.character_name ? ` for **${escapeMarkdownAndLinks(updated.character_name)}**` : ""} has been **APPROVED**! Role granted: **${safeRoleName}**. Welcome to the faction.`,
+  );
+  if (dmResult.dmDisabled) {
+    notes.push("⚠️ Could not DM the applicant (DMs are disabled). Please notify them in this ticket before closing.");
+  } else if (!dmResult.dmSent) {
+    notes.push("⚠️ Could not DM the applicant due to a Discord error. Please notify them in this ticket before closing.");
+  }
+
+  if (updated) {
+    await editMessageByIdSafe(
+      interaction.channel,
+      parsed.messageId,
+      buildApplicationReviewMessage(updated),
+      "Failed to update original application summary message after approval",
+    );
+  }
+
+  if (isGuildTextSendable(interaction.channel)) {
+    const charLabel = updated?.character_name ? ` (**${escapeMarkdownAndLinks(updated.character_name)}**)` : "";
+    await interaction.channel
+      .send({
+        content: `✅ <@${application.user_id}>${charLabel}'s application has been **APPROVED** by <@${interaction.user.id}> with role **${safeRoleName}**.`,
+        allowedMentions: { users: [application.user_id] },
+      })
+      .catch(() => undefined);
+  }
+
+  if (notes.length > 0) {
+    await interaction
+      .followUp({ content: notes.join("\n"), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } })
+      .catch(() => undefined);
   }
 
   await postToLogChannel(
@@ -161,87 +288,72 @@ export async function handleApproveRoleSelect(interaction: RoleSelectMenuInterac
       "Application Approved",
       {
         Applicant: `<@${application.user_id}>`,
-        "Character Name": updated?.character_name ?? "—",
+        "Character Name": updated?.character_name ? escapeMarkdownAndLinks(updated.character_name) : "—",
         "Application ID": application.id,
         "Approved By": `<@${interaction.user.id}>`,
-        "Role Granted": `<@&${roleId}>`,
+        "Role Granted": `<@&${role.id}> (${safeRoleName})`,
+        "Approved At": formatDiscordTimestamp(updated?.reviewed_at, "f"),
+        "DM Status": dmResult.dmSent ? "Sent" : dmResult.dmDisabled ? "DMs Closed" : "Failed",
       },
-      0x43b581,
+      COLORS.approved,
     ),
   );
 }
 
+/** Opens the Rejection Reason modal (must stay un-deferred for showModal). */
 export async function openRejectModal(interaction: ButtonInteraction): Promise<void> {
   const guild = interaction.guild;
-  if (!guild) return;
-
-  const ticket = await TicketsRepo.getByChannelId(interaction.channelId);
-  const permCheck = await PermissionHandler.validateStaffAction(guild, interaction.user.id, ticket);
-  if (!permCheck.allowed) {
-    await interaction.reply({ content: permCheck.reason ?? "You are not permitted to do this.", ephemeral: true });
+  const channelId = interaction.channelId;
+  if (!guild || !channelId) {
+    await safeRespondEphemeral(interaction, "This action can only be used inside a server ticket channel.");
     return;
   }
 
-  const application = ticket!.application_id ? await ApplicationsRepo.getById(ticket!.application_id) : null;
-  if (!application) {
-    await interaction.reply({ content: "Application record not found.", ephemeral: true });
-    return;
-  }
-  if (application.status !== "PENDING") {
-    await interaction.reply({ content: `This application is already ${application.status}.`, ephemeral: true });
+  const ctx = await loadAuthorizedStaffContext(guild, interaction.user.id, channelId, {
+    allowedStatuses: ["PENDING"],
+    wrongStatusMessage: (status) => `This application is already ${status}.`,
+  });
+  if (!ctx.ok) {
+    await safeRespondEphemeral(interaction, ctx.reason);
     return;
   }
 
-  const modal = new ModalBuilder().setCustomId(CustomIds.rejectModal).setTitle("Reject Application");
-  modal.addComponents(
-    new ActionRowBuilder<TextInputBuilder>().addComponents(
-      new TextInputBuilder()
-        .setCustomId("rejectionReason")
-        .setLabel("Rejection Reason")
-        .setStyle(TextInputStyle.Paragraph)
-        .setMaxLength(500)
-        .setRequired(true),
+  await interaction.showModal(
+    buildReasonModal(
+      buildRejectModalId(ctx.application!.id, interaction.message.id),
+      "Reject Application",
+      MODAL_FIELDS.rejectionReason,
+      "Rejection Reason",
+      "Provide a clear reason (shown to the applicant and logged).",
     ),
   );
-
-  await interaction.showModal(modal);
 }
 
+/** Opens the Character Kill (CK) Reason modal (must stay un-deferred for showModal). */
 export async function openCkModal(interaction: ButtonInteraction): Promise<void> {
   const guild = interaction.guild;
-  if (!guild) return;
-
-  const ticket = await TicketsRepo.getByChannelId(interaction.channelId);
-  const permCheck = await PermissionHandler.validateStaffAction(guild, interaction.user.id, ticket);
-  if (!permCheck.allowed) {
-    await interaction.reply({ content: permCheck.reason ?? "You are not permitted to do this.", ephemeral: true });
+  const channelId = interaction.channelId;
+  if (!guild || !channelId) {
+    await safeRespondEphemeral(interaction, "This action can only be used inside a server ticket channel.");
     return;
   }
 
-  const application = ticket!.application_id ? await ApplicationsRepo.getById(ticket!.application_id) : null;
-  if (!application) {
-    await interaction.reply({ content: "Application record not found.", ephemeral: true });
-    return;
-  }
-  if (application.status !== "APPROVED") {
-    await interaction.reply({
-      content: `Only an approved member can be CK'd. This application is currently ${application.status}.`,
-      ephemeral: true,
-    });
+  const ctx = await loadAuthorizedStaffContext(guild, interaction.user.id, channelId, {
+    allowedStatuses: ["APPROVED"],
+    wrongStatusMessage: (status) => `Only an approved member can be CK'd. This application is currently ${status}.`,
+  });
+  if (!ctx.ok) {
+    await safeRespondEphemeral(interaction, ctx.reason);
     return;
   }
 
-  const modal = new ModalBuilder().setCustomId(CustomIds.ckModal).setTitle("Character Kill (CK)");
-  modal.addComponents(
-    new ActionRowBuilder<TextInputBuilder>().addComponents(
-      new TextInputBuilder()
-        .setCustomId("ckReason")
-        .setLabel("CK Reason")
-        .setStyle(TextInputStyle.Paragraph)
-        .setMaxLength(500)
-        .setRequired(true),
+  await interaction.showModal(
+    buildReasonModal(
+      buildCkModalId(ctx.application!.id, interaction.message.id),
+      "Character Kill (CK)",
+      MODAL_FIELDS.ckReason,
+      "CK Reason",
+      "Provide the approved CK reason (shown in the ticket and logged).",
     ),
   );
-
-  await interaction.showModal(modal);
 }

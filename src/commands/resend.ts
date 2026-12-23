@@ -1,17 +1,18 @@
-import { ChatInputCommandInteraction, SlashCommandBuilder } from "discord.js";
-import { handleResendCommand } from "../interactions/resend";
+import { ChatInputCommandInteraction, InteractionContextType, SlashCommandBuilder } from "discord.js";
 
 export const data = new SlashCommandBuilder()
   .setName("resend")
-  .setDescription("Resend the Agree and Continue button in this application ticket if it disappeared.")
-  .setDMPermission(false);
+  .setDescription("Resend missing agreement/form buttons in this ticket (staff-only to reopen declined).")
+  .setContexts(InteractionContextType.Guild);
 
 /**
- * No setDefaultMemberPermissions restriction: the applicant has to be able to
- * run this in their own ticket, and staff is defined by VERIFIED_ROLE_ID
- * rather than a Discord permission bit. handleResendCommand re-validates who
- * is allowed server-side (applicant, or verified-role staff).
+ * No setDefaultMemberPermissions restriction: the applicant may run this in
+ * their own open ticket to recover missing agreement or Step 2 buttons, while
+ * staff holding VERIFIED_ROLE_ID or (when configured) STAFF_ROLE_ID_2 may run
+ * it on the applicant's behalf — including reopening a DECLINED application.
+ * handleResendCommand re-validates access server-side.
  */
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
+  const { handleResendCommand } = await import("../interactions/resend");
   await handleResendCommand(interaction);
 }

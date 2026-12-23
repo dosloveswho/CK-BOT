@@ -1,86 +1,150 @@
-import { ModalSubmitInteraction } from "discord.js";
+import { MessageFlags, ModalSubmitInteraction } from "discord.js";
+import { MODAL_FIELDS, parseCkModalId } from "../customIds";
 import { ApplicationsRepo } from "../db/applicationsRepo";
-import { TicketsRepo } from "../db/ticketsRepo";
-import { StaffActionsRepo } from "../db/staffActionsRepo";
-import { PermissionHandler } from "../utils/permissions";
-import { isBlankOrWhitespace, sanitizeText } from "../utils/sanitize";
-import { buildApplicationSummaryEmbed, buildLogEmbed } from "../utils/embeds";
+import { buildLogEmbed, COLORS, formatDiscordTimestamp } from "../utils/embeds";
 import { logError, postToLogChannel } from "../utils/logger";
+import { escapeMarkdownAndLinks, isBlankOrWhitespace, normalizeInput } from "../utils/sanitize";
+import {
+  buildApplicationReviewMessage,
+  editMessageByIdSafe,
+  fetchTargetMemberDetailed,
+  isGuildTextSendable,
+  loadAuthorizedStaffContext,
+  REASON_MAX_LENGTH,
+  REASON_MIN_LENGTH,
+  safeRespondEphemeral,
+  sendMemberDmSafe,
+} from "./_shared";
 
 export async function handleCkModal(interaction: ModalSubmitInteraction): Promise<void> {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
   const guild = interaction.guild;
-  if (!guild) return;
-
-  const ticket = await TicketsRepo.getByChannelId(interaction.channelId ?? "");
-  const permCheck = await PermissionHandler.validateStaffAction(guild, interaction.user.id, ticket);
-  if (!permCheck.allowed) {
-    await interaction.reply({ content: permCheck.reason ?? "You are not permitted to do this.", ephemeral: true });
+  const channelId = interaction.channelId;
+  if (!guild || !channelId) {
+    await safeRespondEphemeral(interaction, "This action can only be used inside a server ticket channel.");
     return;
   }
 
-  const application = ticket!.application_id ? await ApplicationsRepo.getById(ticket!.application_id) : null;
-  if (!application) {
-    await interaction.reply({ content: "Application record not found.", ephemeral: true });
-    return;
-  }
-  if (application.status !== "APPROVED") {
-    await interaction.reply({
-      content: `Only an approved member can be CK'd. This application is currently ${application.status}.`,
-      ephemeral: true,
-    });
+  const parsed = parseCkModalId(interaction.customId);
+  if (!parsed) {
+    await safeRespondEphemeral(interaction, "This CK form is invalid or outdated. Please click **CK Member** again.");
     return;
   }
 
-  const rawReason = interaction.fields.getTextInputValue("ckReason");
+  const ctx = await loadAuthorizedStaffContext(guild, interaction.user.id, channelId, {
+    expectedApplicationId: parsed.applicationId,
+    allowedStatuses: ["APPROVED"],
+    wrongStatusMessage: (status) => `Only an approved member can be CK'd. This application is currently ${status}.`,
+  });
+  if (!ctx.ok) {
+    await safeRespondEphemeral(interaction, ctx.reason);
+    return;
+  }
+
+  const rawReason = interaction.fields.getTextInputValue(MODAL_FIELDS.ckReason);
   if (isBlankOrWhitespace(rawReason)) {
-    await interaction.reply({ content: "A CK reason is required.", ephemeral: true });
+    await safeRespondEphemeral(interaction, "A CK reason is required.");
     return;
   }
-  const reason = sanitizeText(rawReason, 500);
+  const reason = normalizeInput(rawReason, { maxLength: REASON_MAX_LENGTH, allowNewlines: true });
+  if (reason.length < REASON_MIN_LENGTH) {
+    await safeRespondEphemeral(interaction, `Please provide a CK reason of at least ${REASON_MIN_LENGTH} characters.`);
+    return;
+  }
 
-  await interaction.deferReply({ ephemeral: true });
+  const application = ctx.application!;
+  let ckd: boolean;
+  try {
+    ckd = await ApplicationsRepo.markCk(application.id, interaction.user.id, interaction.user.username, reason);
+  } catch (err) {
+    logError("Failed to CK application in database", err, { applicationId: application.id });
+    await safeRespondEphemeral(interaction, "Failed to save the CK status. Please try again.");
+    return;
+  }
 
-  const ckd = await ApplicationsRepo.markCk(application.id, interaction.user.id, reason);
   if (!ckd) {
-    await interaction.editReply({ content: "This application was already changed by someone else (it may no longer be APPROVED)." });
+    await safeRespondEphemeral(interaction, "This application was already changed by someone else (it may no longer be APPROVED).");
     return;
   }
-
-  await StaffActionsRepo.record(application.id, interaction.user.id, interaction.user.username, "CK", reason);
 
   const updated = await ApplicationsRepo.getById(application.id);
-  await interaction.editReply({ content: "Member CK'd." });
+  const safeReason = escapeMarkdownAndLinks(reason);
+  const notes: string[] = ["Member marked as **CK (Character Killed)**."];
 
   if (updated) {
-    await interaction.message?.edit({ embeds: [buildApplicationSummaryEmbed(updated)], components: [] }).catch(() => undefined);
+    await editMessageByIdSafe(
+      interaction.channel,
+      parsed.messageId,
+      buildApplicationReviewMessage(updated),
+      "Failed to update original application summary message after CK",
+    );
   }
 
-  // Let everyone in the ticket channel see the status change, not just the staff member who clicked.
-  if (interaction.channel?.isTextBased() && !interaction.channel.isDMBased() && "send" in interaction.channel) {
+  if (isGuildTextSendable(interaction.channel)) {
+    const label = updated?.character_name ? `**${escapeMarkdownAndLinks(updated.character_name)}**` : `<@${application.user_id}>`;
     await interaction.channel
       .send({
-        content: `${updated?.character_name ? `**${updated.character_name}**` : `<@${application.user_id}>`}'s status has been updated to **CK** (Character Killed) by <@${interaction.user.id}>.\nReason: ${reason}`,
+        content: `💀 ${label}'s status has been updated to **CK (Character Killed)** by <@${interaction.user.id}>.\n**Reason:** ${safeReason}`,
+        allowedMentions: { users: [application.user_id] },
       })
       .catch(() => undefined);
   }
 
-  try {
-    const applicantMember = await guild.members.fetch(application.user_id);
+  const targetFetch = await fetchTargetMemberDetailed(guild, application.user_id);
+  let roleRemovedStatus = application.assigned_role_id ? "Attempted" : "None Assigned";
+  let dmStatus = "Member Left Server";
 
+  if (targetFetch.status === "not_found") {
+    if (application.assigned_role_id) {
+      roleRemovedStatus = "N/A (Member Left Server)";
+    }
+    notes.push("ℹ️ Member is no longer in this server; no role removal or DM was needed.");
+  } else if (targetFetch.status === "error") {
+    roleRemovedStatus = application.assigned_role_id ? "Failed (Member Fetch Error)" : "None Assigned";
+    dmStatus = "Member Fetch Failed";
+    notes.push(
+      application.assigned_role_id
+        ? "⚠️ Could not fetch the member to remove their assigned role or send a DM — please check and remove the role manually."
+        : "⚠️ Could not fetch the member to send a DM due to a temporary Discord error.",
+    );
+  } else {
+    const member = targetFetch.member;
     if (application.assigned_role_id) {
       try {
-        await applicantMember.roles.remove(application.assigned_role_id);
+        await member.roles.remove(
+          application.assigned_role_id,
+          `Character Killed (CK) by ${interaction.user.username} (${interaction.user.id})`,
+        );
+        roleRemovedStatus = `Removed (<@&${application.assigned_role_id}>)`;
       } catch (err) {
-        logError("Failed to remove assigned role from CK'd member (check bot permissions/role hierarchy)", err);
+        roleRemovedStatus = `Failed (<@&${application.assigned_role_id}>)`;
+        logError("Failed to remove assigned role from CK'd member (check bot permissions/role hierarchy)", err, {
+          applicationId: application.id,
+          roleId: application.assigned_role_id,
+        });
+        notes.push(
+          `⚠️ Could not remove assigned role <@&${application.assigned_role_id}> — please remove it manually and check bot role hierarchy.`,
+        );
       }
     }
 
-    await applicantMember.send(
-      `Your character${updated?.character_name ? ` **${updated.character_name}**` : ""} has been **CK'd (Character Killed)**.\nReason: ${reason}`,
+    const dmResult = await sendMemberDmSafe(
+      member,
+      `Your character${updated?.character_name ? ` **${escapeMarkdownAndLinks(updated.character_name)}**` : ""} has been **CK'd (Character Killed)**.\n**Reason:** ${safeReason}`,
     );
-  } catch (err) {
-    logError("Failed to DM applicant about CK (likely DMs closed)", err);
+    if (dmResult.dmSent) {
+      dmStatus = "Sent";
+    } else if (dmResult.dmDisabled) {
+      dmStatus = "DMs Closed";
+      notes.push("⚠️ Could not DM the member (DMs are disabled). Please notify them in this ticket before closing.");
+    } else {
+      dmStatus = "Failed";
+      notes.push("⚠️ Could not DM the member due to a Discord error.");
+    }
   }
+
+  await interaction.editReply({ content: notes.join("\n"), allowedMentions: { parse: [] } });
 
   await postToLogChannel(
     interaction.client,
@@ -88,13 +152,15 @@ export async function handleCkModal(interaction: ModalSubmitInteraction): Promis
       "Character Killed (CK)",
       {
         Applicant: `<@${application.user_id}>`,
-        "Character Name": updated?.character_name ?? "—",
+        "Character Name": updated?.character_name ? escapeMarkdownAndLinks(updated.character_name) : "—",
         "Application ID": application.id,
         "CK'd By": `<@${interaction.user.id}>`,
-        "Role Removed": application.assigned_role_id ? `<@&${application.assigned_role_id}>` : "—",
-        Reason: reason,
+        "CK'd At": formatDiscordTimestamp(updated?.ck_at, "f"),
+        "Role Removed": roleRemovedStatus,
+        "DM Status": dmStatus,
+        Reason: safeReason,
       },
-      0x992d22,
+      COLORS.ck,
     ),
   );
 }

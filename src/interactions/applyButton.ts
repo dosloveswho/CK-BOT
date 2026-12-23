@@ -1,87 +1,73 @@
-import { ButtonInteraction } from "discord.js";
-import { ApplicationsRepo } from "../db/applicationsRepo";
-import { TicketsRepo } from "../db/ticketsRepo";
+import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, MessageFlags } from "discord.js";
+import { CustomIds } from "../customIds";
+import { DraftsRepo } from "../db/draftsRepo";
+import { formatDiscordTimestamp } from "../utils/embeds";
+import { escapeMarkdownAndLinks } from "../utils/sanitize";
 import { buildPersonalInfoModal } from "./applicationModals";
-import { logError, logInfo } from "../utils/logger";
+import { checkNoActiveApplication, safeRespondEphemeral } from "./_shared";
 
-// In-memory guard against the same user double-clicking before the first
-// click's DB write has landed. The authoritative check is still the DB query
-// below; this only closes the race window for near-simultaneous clicks.
+// In-memory guard against near-simultaneous double clicks by the same user.
+// Authoritative enforcement stays in Supabase (partial unique indexes + RPC checks).
 const inFlight = new Set<string>();
 
 /**
- * Apply Now opens the application form (step 1) directly as the response to
- * this click, instead of first creating a ticket channel. Step 2 is also
- * answered right here (via the "Continue: Step 2 of 2" button on the step-1
- * reply) before any ticket exists - no need to go looking for a button
- * inside a ticket. The CK Agreement rules are still shown and recorded -
- * they're just surfaced in the ticket channel (and recorded as accepted)
- * once the ticket is created at the end of step 2, instead of gating the
- * form up front. See handlePersonalInfoModal / handleMembershipInfoModal.
- *
- * Discord requires showModal() to be the direct, un-deferred response to the
- * interaction, so the duplicate-application checks below have to happen
- * before we acknowledge the interaction at all.
+ * Apply Now opens Step 1 immediately (un-deferred, as required by showModal).
+ * If the user already has an active Step-1 draft persisted in Supabase, they
+ * are shown a summary with a "Resume Step 2" button instead of losing work.
+ * If they already have an open ticket or pending application, they are directed there.
+ * CK Agreement acceptance is collected explicitly inside the newly created ticket
+ * after Step 2 (Approve remains disabled until they accept).
  */
 export async function handleApplyButton(interaction: ButtonInteraction): Promise<void> {
   const userId = interaction.user.id;
 
   if (inFlight.has(userId)) {
-    await interaction.reply({
-      content: "Your application is already being processed. Please wait a moment.",
-      ephemeral: true,
-    });
+    await safeRespondEphemeral(interaction, "Your application is already being processed. Please wait a moment.");
     return;
   }
 
   inFlight.add(userId);
-
   try {
     const guild = interaction.guild;
     if (!guild) {
-      await interaction.reply({ content: "This action can only be used inside a server.", ephemeral: true });
+      await safeRespondEphemeral(interaction, "This action can only be used inside a server.");
       return;
     }
 
-    let existingTicket = await TicketsRepo.findActiveByApplicant(userId);
+    const [activeCheck, draft] = await Promise.all([
+      checkNoActiveApplication(guild, userId),
+      DraftsRepo.getActiveDraft(userId),
+    ]);
 
-    // Self-heal: if the DB still thinks there's an open ticket but the Discord
-    // channel for it no longer exists (e.g. someone deleted it directly
-    // instead of using Close Ticket), don't leave the applicant stuck forever.
-    // Close out the stale records and let them start a fresh application.
-    if (existingTicket) {
-      const channelStillExists = await guild.channels.fetch(existingTicket.channel_id).catch(() => null);
-      if (!channelStillExists) {
-        logInfo("Found ticket with a missing channel; auto-closing stale records", {
-          userId,
-          channelId: existingTicket.channel_id,
-        });
-        await TicketsRepo.close(existingTicket.channel_id, "system:channel-deleted", null).catch((err) =>
-          logError("Failed to auto-close stale ticket record", err),
-        );
-        if (existingTicket.application_id) {
-          await ApplicationsRepo.markOrphaned(existingTicket.application_id, "Ticket channel was deleted outside the bot.").catch(
-            (err) => logError("Failed to auto-decline stale application record", err),
-          );
-        }
-        existingTicket = null;
-      }
+    if (activeCheck.blocked) {
+      await safeRespondEphemeral(interaction, activeCheck.message);
+      return;
     }
 
-    const existingApplication = await ApplicationsRepo.findActiveByUser(userId);
-
-    if (existingTicket || existingApplication) {
-      const channelMention = existingTicket ? `<#${existingTicket.channel_id}>` : "your existing ticket";
+    if (draft && !draft.channel_id) {
+      const expiresText = formatDiscordTimestamp(draft.expires_at, "R");
+      const resumeRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId(CustomIds.resumeStep2Button)
+          .setLabel("Resume Step 2 of 2")
+          .setStyle(ButtonStyle.Primary),
+      );
       await interaction.reply({
-        content: `You already have an ongoing application in ${channelMention}. Please continue there.`,
-        ephemeral: true,
+        content: [
+          "You already have a saved **Step 1** draft ready to continue:",
+          `• **Character Name:** ${escapeMarkdownAndLinks(draft.character_name)}`,
+          `• **Ages:** IC ${draft.character_age ?? "—"} / OOC ${draft.ooc_age ?? "—"}`,
+          `• **Draft Expires:** ${expiresText}`,
+          "",
+          "Click **Resume Step 2 of 2** below to finish your application.",
+        ].join("\n"),
+        components: [resumeRow],
+        flags: MessageFlags.Ephemeral,
+        allowedMentions: { parse: [] },
       });
       return;
     }
 
-    // Nothing blocking - show the signup form immediately. The ticket channel
-    // (and the posted CK Agreement rules/record) are created once step 1 is
-    // submitted, in handlePersonalInfoModal.
     await interaction.showModal(buildPersonalInfoModal());
   } finally {
     inFlight.delete(userId);
