@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-obsidian: #0a0b0e;
+  --color-surface: #111318;
+  --color-recessed: #171a21;
+  --color-border-hairline: #232732;
+  --color-border-hover: #343b4a;
+  --color-text-primary: #f3f4f6;
+  --color-text-muted: #9aa3b2;
+  --color-text-tertiary: #697282;
+
+  --color-status-amber: #d99a2b;
+  --color-status-emerald: #34a874;
+  --color-status-crimson: #d94f56;
+  --color-status-deep-red: #b43b40;
+  --color-status-slate: #788296;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: #0a0b0e;
+    color: #f3f4f6;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #0a0b0e;
+    color: #f3f4f6;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(circle at 50% 0%, rgba(52, 59, 74, 0.22) 0%, rgba(10, 11, 14, 0) 52%),
+      radial-gradient(rgba(154, 163, 178, 0.08) 1px, transparent 1px);
+    background-size: 100% 620px, 24px 24px;
+    background-position: top center, 0 0;
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    background-color: rgba(217, 154, 43, 0.24);
+    color: #f3f4f6;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgba(154, 163, 178, 0.55);
+    outline-offset: 2px;
+  }
+}
+
+.dossier-card {
+  background-color: #111318;
+  border: 1px solid #232732;
+  border-radius: 0.75rem;
+}
+
+.dossier-card-interactive {
+  background-color: #111318;
+  border: 1px solid #232732;
+  border-radius: 0.75rem;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.dossier-card-interactive:hover {
+  border-color: #343b4a;
+}
+
+.dossier-input {
+  width: 100%;
+  background-color: #171a21;
+  border: 1px solid #232732;
+  border-radius: 0.5rem;
+  color: #f3f4f6;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  padding: 0.625rem 0.875rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.dossier-input::placeholder {
+  color: #697282;
+}
+
+.dossier-input:hover:not(:disabled) {
+  border-color: #343b4a;
+}
+
+.dossier-input:focus {
+  outline: none;
+  border-color: #546078;
+  box-shadow: 0 0 0 3px rgba(120, 130, 150, 0.14);
+}
+
+.dossier-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dossier-input-error {
+  border-color: rgba(217, 79, 86, 0.7);
+}
+
+.dossier-input-error:focus {
+  border-color: #d94f56;
+  box-shadow: 0 0 0 3px rgba(217, 79, 86, 0.16);
+}

@@ -40,6 +40,7 @@ export interface ApplicationRow {
   ck_at: string | null;
   submitted_at: string | null;
   deleted_at: string | null;
+  interview_thread_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -136,4 +137,43 @@ export interface CloseTicketMetadata {
   transcriptMessageCount?: number | null;
   transcriptSizeBytes?: number | null;
   pendingDeleteAt?: string | null;
+}
+
+export type BotJobType = "NOTIFY_SUBMITTED" | "APPROVE_SYNC" | "REJECT_SYNC" | "CK_SYNC" | "OPEN_INTERVIEW";
+export type BotJobStatus = "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
+
+export interface BotJobRow {
+  id: string;
+  application_id: string;
+  job_type: BotJobType;
+  payload: Record<string, unknown>;
+  status: BotJobStatus;
+  attempts: number;
+  max_attempts: number;
+  last_error: string | null;
+  discord_thread_id: string | null;
+  discord_message_id: string | null;
+  requested_by: string | null;
+  locked_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GuildRoleCacheRow {
+  role_id: string;
+  name: string;
+  color: number;
+  position: number;
+  allowlisted: boolean;
+  updated_at: string;
+}
+
+export interface StaffNoteRow {
+  id: string;
+  application_id: string;
+  author_id: string;
+  author_username: string;
+  body: string;
+  created_at: string;
 }

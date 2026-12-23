@@ -26,7 +26,9 @@
 -- union all
 -- select 'agreement_acceptances', count(*) from agreement_acceptances where application_id is null;
 --
--- -- 5. Out-of-range ages:
+-- -- 5. Out-of-range ages (informational only — constraints are added NOT VALID
+-- --    so legacy historical rows are tolerated while all future inserts/updates
+-- --    enforce IC 18–99 and OOC 16–99):
 -- select id, character_age, ooc_age from applications
 -- where (character_age is not null and (character_age < 18 or character_age > 99))
 --    or (ooc_age is not null and (ooc_age < 16 or ooc_age > 99));
@@ -214,11 +216,11 @@ begin
   end if;
   if not exists (select 1 from pg_constraint where conrelid = 'public.applications'::regclass and conname = 'chk_applications_character_age') then
     alter table applications add constraint chk_applications_character_age
-      check (character_age is null or (character_age >= 18 and character_age <= 99));
+      check (character_age is null or (character_age >= 18 and character_age <= 99)) not valid;
   end if;
   if not exists (select 1 from pg_constraint where conrelid = 'public.applications'::regclass and conname = 'chk_applications_ooc_age') then
     alter table applications add constraint chk_applications_ooc_age
-      check (ooc_age is null or (ooc_age >= 16 and ooc_age <= 99));
+      check (ooc_age is null or (ooc_age >= 16 and ooc_age <= 99)) not valid;
   end if;
   if not exists (select 1 from pg_constraint where conrelid = 'public.applications'::regclass and conname = 'chk_applications_agreement_fields') then
     alter table applications add constraint chk_applications_agreement_fields

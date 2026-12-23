@@ -21,6 +21,16 @@ function parseSnowflakeList(value: unknown): unknown {
     .filter((entry) => entry.length > 0);
 }
 
+function isAllowedPortalUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === "https:") return true;
+    return parsed.protocol === "http:" && (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+  } catch {
+    return false;
+  }
+}
+
 const snowflakeSchema = z.string().regex(SNOWFLAKE_RE, "Must be a valid Discord snowflake ID (17-20 digits)");
 
 const envSchema = z.object({
@@ -36,6 +46,25 @@ const envSchema = z.object({
   APPROVED_ROLE_IDS: z.preprocess(parseSnowflakeList, z.array(snowflakeSchema).default([])),
   TICKET_CATEGORY_ID: z.preprocess(emptyToUndefined, snowflakeSchema),
   APPLICATION_LOG_CHANNEL_ID: z.preprocess(emptyToUndefined, snowflakeSchema),
+  // Optional dedicated channel for web application notifications and private interview threads.
+  // Falls back to APPLICATION_LOG_CHANNEL_ID when unset.
+  APPLICATION_REVIEW_CHANNEL_ID: z.preprocess(emptyToUndefined, snowflakeSchema.optional()),
+  // Optional public URL of the Vercel Next.js web portal (e.g. https://faction.vercel.app).
+  // Enables Link Button on /setup_ticket and portal links in bot notifications.
+  WEB_PORTAL_URL: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .url("WEB_PORTAL_URL must be a valid URL")
+      .refine(isAllowedPortalUrl, "WEB_PORTAL_URL must use https:// (or http://localhost / http://127.0.0.1)")
+      .transform((url) => url.replace(/\/+$/, ""))
+      .optional(),
+  ),
+  // Outbox worker poll interval in milliseconds (1000-60000).
+  BOT_JOB_POLL_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int("BOT_JOB_POLL_MS must be an integer").min(1000).max(60000).default(5000),
+  ),
   SUPABASE_URL: z.preprocess(
     emptyToUndefined,
     z

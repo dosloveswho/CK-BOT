@@ -95,13 +95,36 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
       return;
     }
 
+    const embed = buildPanelEmbed(config.AGREEMENT_VERSION);
+    const applyButton = config.WEB_PORTAL_URL
+      ? new ButtonBuilder()
+          .setStyle(ButtonStyle.Link)
+          .setLabel("Apply Now")
+          .setURL(`${config.WEB_PORTAL_URL}/apply`)
+      : new ButtonBuilder()
+          .setCustomId(CustomIds.applyButton)
+          .setLabel("Apply Now")
+          .setStyle(ButtonStyle.Primary);
+
+    if (config.WEB_PORTAL_URL) {
+      embed.setDescription(
+        [
+          "Welcome to the faction membership application center.",
+          "",
+          "Click **Apply Now** below to open the secure **web application portal** and sign in with Discord.",
+          "",
+          "**What to expect**",
+          "• **No ticket channel clutter** — fill out your application cleanly in your browser",
+          "• **Drafts auto-save** so you never lose progress",
+          "• **Mandatory CK Agreement** — read and accept all six clauses before submitting",
+          "• Staff review applications in the portal and open a private interview thread only when needed",
+        ].join("\n"),
+      );
+    }
+
     const payload = {
-      embeds: [buildPanelEmbed(config.AGREEMENT_VERSION)],
-      components: [
-        new ActionRowBuilder<ButtonBuilder>().addComponents(
-          new ButtonBuilder().setCustomId(CustomIds.applyButton).setLabel("Apply Now").setStyle(ButtonStyle.Primary),
-        ),
-      ],
+      embeds: [embed],
+      components: [new ActionRowBuilder<ButtonBuilder>().addComponents(applyButton)],
     };
 
     if (targetMessageId) {

@@ -1,8 +1,10 @@
 import { Client, Events, GatewayIntentBits, Partials } from "discord.js";
 import { config } from "./config";
 import { TicketsRepo } from "./db/ticketsRepo";
+import { startBotJobWorker, stopBotJobWorker } from "./handlers/botJobWorker";
 import { routeInteraction } from "./handlers/interactionRouter";
 import { clearStartupSweepTimers, verifyOpenTicketsOnStartup } from "./handlers/restoreTickets";
+import { handleGuildRoleDelete, handleGuildRoleUpdate, syncGuildRolesCache } from "./handlers/roleCacheSync";
 import { clearAllPendingCloseTimers } from "./interactions/closeTicket";
 import { buildLogEmbed, COLORS, formatDiscordTimestamp } from "./utils/embeds";
 import { logError, logInfo, logWarn, postToLogChannel } from "./utils/logger";
@@ -31,6 +33,7 @@ async function shutdown(signal: string, exitCode = 0): Promise<void> {
 
   clearAllPendingCloseTimers();
   clearStartupSweepTimers();
+  stopBotJobWorker();
 
   try {
     client.destroy();
@@ -49,6 +52,19 @@ client.once(Events.ClientReady, async (readyClient) => {
     guildsCount: readyClient.guilds.cache.size,
   });
   await verifyOpenTicketsOnStartup(readyClient);
+
+  const primaryGuild = await readyClient.guilds.fetch(config.DISCORD_GUILD_ID).catch((err: unknown) => {
+    logWarn("Could not fetch configured guild for role cache sync", {
+      guildId: config.DISCORD_GUILD_ID,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return null;
+  });
+  if (primaryGuild) {
+    await syncGuildRolesCache(primaryGuild);
+  }
+
+  startBotJobWorker(readyClient);
 });
 
 client.on(Events.InteractionCreate, (interaction) => {
@@ -142,6 +158,14 @@ client.on(Events.GuildMemberRemove, async (member) => {
   } catch (err) {
     logError("Failed to handle guildMemberRemove for applicant", err, { userId: member.id });
   }
+});
+
+client.on(Events.GuildRoleUpdate, (_oldRole, newRole) => {
+  void handleGuildRoleUpdate(newRole);
+});
+
+client.on(Events.GuildRoleDelete, (role) => {
+  void handleGuildRoleDelete(role);
 });
 
 client.on(Events.Error, (err) => logError("Discord client error", err));

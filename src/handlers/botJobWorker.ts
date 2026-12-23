@@ -1,0 +1,534 @@
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ChannelType,
+  Client,
+  GuildMember,
+  PermissionFlagsBits,
+  TextChannel,
+  ThreadAutoArchiveDuration,
+} from "discord.js";
+import { config } from "../config";
+import { SNOWFLAKE_RE } from "../customIds";
+import { ApplicationsRepo } from "../db/applicationsRepo";
+import { BotJobsRepo } from "../db/botJobsRepo";
+import { ApplicationRow, BotJobRow } from "../types";
+import { buildLogEmbed, COLORS, formatAgreementVersion, formatStatusBadge } from "../utils/embeds";
+import { logError, logInfo, logWarn, postToLogChannel } from "../utils/logger";
+import { escapeMarkdownAndLinks, normalizeInput, sanitizeChannelNameFragment, truncateSafe } from "../utils/sanitize";
+
+const MAX_CLAIM_BATCH = 5;
+const DISCORD_NICKNAME_MAX = 32;
+
+let pollTimer: NodeJS.Timeout | null = null;
+let isPolling = false;
+let stopped = false;
+
+function getDiscordErrorCode(err: unknown): number | undefined {
+  if (typeof err !== "object" || err === null) return undefined;
+  const candidate = err as { code?: unknown; rawError?: { code?: unknown } };
+  if (typeof candidate.code === "number") return candidate.code;
+  if (typeof candidate.rawError?.code === "number") return candidate.rawError.code;
+  return undefined;
+}
+
+function getString(value: unknown): string | null {
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+}
+
+function buildPortalLinkRow(applicationId: string): ActionRowBuilder<ButtonBuilder>[] {
+  if (!config.WEB_PORTAL_URL) return [];
+  return [
+    new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setStyle(ButtonStyle.Link)
+        .setLabel("Open in Web Portal")
+        .setURL(`${config.WEB_PORTAL_URL}/staff/applications/${applicationId}`),
+    ),
+  ];
+}
+
+function portalUrlField(applicationId: string): Record<string, string> {
+  if (!config.WEB_PORTAL_URL) return {};
+  return { Portal: `${config.WEB_PORTAL_URL}/staff/applications/${applicationId}` };
+}
+
+function formatApplicant(app: ApplicationRow): string {
+  return `<@${app.user_id}> (${escapeMarkdownAndLinks(app.username)})`;
+}
+
+function formatCharacterName(app: ApplicationRow): string {
+  return app.character_name ? escapeMarkdownAndLinks(app.character_name) : "—";
+}
+
+async function fetchGuildMemberFresh(client: Client, userId: string): Promise<
+  | { ok: true; member: GuildMember }
+  | { ok: false; kind: "not_found" }
+  | { ok: false; kind: "transient"; error: string }
+> {
+  try {
+    const guild = await client.guilds.fetch(config.DISCORD_GUILD_ID);
+    const member = await guild.members.fetch({ user: userId, force: true });
+    return { ok: true, member };
+  } catch (err) {
+    if (getDiscordErrorCode(err) === 10007) {
+      return { ok: false, kind: "not_found" };
+    }
+    return { ok: false, kind: "transient", error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+async function sendUserDmSafe(client: Client, userId: string, content: string): Promise<string | null> {
+  try {
+    const user = await client.users.fetch(userId);
+    await user.send({
+      content: truncateSafe(content, 1950),
+      allowedMentions: { parse: [] },
+    });
+    return null;
+  } catch (err) {
+    const code = getDiscordErrorCode(err);
+    if (code === 50007) return "Applicant DMs are closed; DM was not delivered.";
+    if (code === 10013) return "Discord user was not found; DM was skipped.";
+    logWarn("Failed to deliver applicant DM for bot job", {
+      userId,
+      code,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return "Applicant DM failed to deliver.";
+  }
+}
+
+async function handleNotifySubmitted(client: Client, job: BotJobRow): Promise<void> {
+  const app = await ApplicationsRepo.getById(job.application_id);
+  if (!app) {
+    await BotJobsRepo.fail(job.id, "Application record not found.", false);
+    return;
+  }
+
+  const targetChannelId = config.APPLICATION_REVIEW_CHANNEL_ID ?? config.APPLICATION_LOG_CHANNEL_ID;
+  const channel = await client.channels.fetch(targetChannelId).catch(() => null);
+  if (!channel || !channel.isTextBased() || channel.isDMBased() || !("send" in channel)) {
+    await BotJobsRepo.fail(job.id, "Review/log channel is unreachable or not a sendable guild channel.", true);
+    return;
+  }
+
+  const embed = buildLogEmbed(
+    "New Web Application Submitted",
+    {
+      Applicant: formatApplicant(app),
+      "Character Name": formatCharacterName(app),
+      "IC / OOC Age": `${app.character_age ?? "—"} / ${app.ooc_age ?? "—"}`,
+      Status: formatStatusBadge(app.status),
+      Agreement: app.agreement_accepted ? `Accepted (${formatAgreementVersion(app.agreement_version)})` : "Pending",
+      "Application ID": app.id,
+    },
+    COLORS.pending,
+  );
+
+  const sent = await channel.send({
+    embeds: [embed],
+    components: buildPortalLinkRow(app.id),
+    allowedMentions: { parse: [] },
+  });
+
+  await BotJobsRepo.complete(job.id, { discord_message_id: sent.id });
+}
+
+async function handleApproveSync(client: Client, job: BotJobRow): Promise<void> {
+  const app = await ApplicationsRepo.getById(job.application_id);
+  if (!app) {
+    await BotJobsRepo.fail(job.id, "Application record not found.", false);
+    return;
+  }
+
+  const payload = job.payload ?? {};
+  const roleId = getString(payload.role_id) ?? app.assigned_role_id;
+  const staffId = getString(payload.staff_id) ?? app.reviewed_by;
+
+  if (!roleId || !SNOWFLAKE_RE.test(roleId)) {
+    await BotJobsRepo.fail(job.id, "Missing or invalid role_id in APPROVE_SYNC payload.", false);
+    return;
+  }
+  if (!config.APPROVED_ROLE_IDS.includes(roleId)) {
+    await BotJobsRepo.fail(job.id, `Role ${roleId} is not in APPROVED_ROLE_IDS.`, false);
+    return;
+  }
+
+  const guild = await client.guilds.fetch(config.DISCORD_GUILD_ID);
+  const botMember = await guild.members.fetchMe();
+  const role = await guild.roles.fetch(roleId).catch(() => null);
+  if (!role || role.id === guild.id || role.managed) {
+    await BotJobsRepo.fail(job.id, `Role ${roleId} does not exist or cannot be manually assigned.`, false);
+    return;
+  }
+  if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles) || !role.editable) {
+    await BotJobsRepo.fail(
+      job.id,
+      `Bot cannot assign role "${role.name}" (check ManageRoles permission and role hierarchy).`,
+      true,
+    );
+    return;
+  }
+
+  const memberResult = await fetchGuildMemberFresh(client, app.user_id);
+  if (!memberResult.ok) {
+    if (memberResult.kind === "not_found") {
+      await BotJobsRepo.fail(job.id, "Applicant is no longer in the Discord server.", false);
+    } else {
+      await BotJobsRepo.fail(job.id, `Failed to fetch applicant member: ${memberResult.error}`, true);
+    }
+    return;
+  }
+
+  const member = memberResult.member;
+  await member.roles.add(roleId, `Application ${app.id} approved via web portal`);
+
+  const warnings: string[] = [];
+
+  if (app.character_name) {
+    const cleanedName = normalizeInput(app.character_name, { allowNewlines: false });
+    const nickname = cleanedName.slice(0, DISCORD_NICKNAME_MAX).trim();
+    if (nickname.length > 0) {
+      if (cleanedName.length > DISCORD_NICKNAME_MAX) {
+        warnings.push(`Nickname truncated to ${DISCORD_NICKNAME_MAX} characters.`);
+      }
+      try {
+        await member.setNickname(nickname, `IC name set for approved application ${app.id}`);
+      } catch (err) {
+        logWarn("Failed to set nickname during APPROVE_SYNC", {
+          jobId: job.id,
+          userId: app.user_id,
+          code: getDiscordErrorCode(err),
+          error: err instanceof Error ? err.message : String(err),
+        });
+        warnings.push("Could not set applicant nickname (check ManageNicknames and role hierarchy).");
+      }
+    }
+  }
+
+  const dmWarning = await sendUserDmSafe(
+    client,
+    app.user_id,
+    `Your membership application${app.character_name ? ` for **${escapeMarkdownAndLinks(app.character_name)}**` : ""} has been **APPROVED**. Welcome to the faction!`,
+  );
+  if (dmWarning) warnings.push(dmWarning);
+
+  await postToLogChannel(
+    client,
+    buildLogEmbed(
+      "Application Approved (Web Portal)",
+      {
+        Applicant: formatApplicant(app),
+        "Character Name": formatCharacterName(app),
+        "Approved By": staffId ? `<@${staffId}>` : "Staff",
+        "Role Granted": `<@&${roleId}>`,
+        "Application ID": app.id,
+        ...(warnings.length > 0 ? { Warnings: warnings.join(" ") } : {}),
+        ...portalUrlField(app.id),
+      },
+      COLORS.approved,
+    ),
+  );
+
+  await BotJobsRepo.complete(job.id, {
+    last_error: warnings.length > 0 ? warnings.join(" ") : null,
+  });
+}
+
+async function handleRejectSync(client: Client, job: BotJobRow): Promise<void> {
+  const app = await ApplicationsRepo.getById(job.application_id);
+  if (!app) {
+    await BotJobsRepo.fail(job.id, "Application record not found.", false);
+    return;
+  }
+
+  const payload = job.payload ?? {};
+  const reason = getString(payload.reason) ?? app.rejection_reason ?? "No reason provided.";
+  const staffId = getString(payload.staff_id) ?? app.reviewed_by;
+
+  const warnings: string[] = [];
+  const dmWarning = await sendUserDmSafe(
+    client,
+    app.user_id,
+    `Your membership application${app.character_name ? ` for **${escapeMarkdownAndLinks(app.character_name)}**` : ""} has been **REJECTED**.\nReason: ${escapeMarkdownAndLinks(reason)}`,
+  );
+  if (dmWarning) warnings.push(dmWarning);
+
+  await postToLogChannel(
+    client,
+    buildLogEmbed(
+      "Application Rejected (Web Portal)",
+      {
+        Applicant: formatApplicant(app),
+        "Character Name": formatCharacterName(app),
+        "Rejected By": staffId ? `<@${staffId}>` : "Staff",
+        Reason: escapeMarkdownAndLinks(reason),
+        "Application ID": app.id,
+        ...(warnings.length > 0 ? { Warnings: warnings.join(" ") } : {}),
+        ...portalUrlField(app.id),
+      },
+      COLORS.rejected,
+    ),
+  );
+
+  await BotJobsRepo.complete(job.id, {
+    last_error: warnings.length > 0 ? warnings.join(" ") : null,
+  });
+}
+
+async function handleCkSync(client: Client, job: BotJobRow): Promise<void> {
+  const app = await ApplicationsRepo.getById(job.application_id);
+  if (!app) {
+    await BotJobsRepo.fail(job.id, "Application record not found.", false);
+    return;
+  }
+
+  const payload = job.payload ?? {};
+  const reason = getString(payload.reason) ?? app.ck_reason ?? "No reason provided.";
+  const roleId = getString(payload.role_id) ?? app.assigned_role_id;
+  const staffId = getString(payload.staff_id) ?? app.ck_by;
+  const warnings: string[] = [];
+
+  if (roleId && SNOWFLAKE_RE.test(roleId)) {
+    const memberResult = await fetchGuildMemberFresh(client, app.user_id);
+    if (!memberResult.ok) {
+      if (memberResult.kind === "not_found") {
+        warnings.push("Applicant is no longer in the Discord server; role removal skipped.");
+      } else {
+        await BotJobsRepo.fail(job.id, `Failed to fetch member for CK role removal: ${memberResult.error}`, true);
+        return;
+      }
+    } else if (memberResult.member.roles.cache.has(roleId)) {
+      try {
+        await memberResult.member.roles.remove(roleId, `Application ${app.id} CK'd via web portal`);
+      } catch (err) {
+        logWarn("Failed to remove role during CK_SYNC", {
+          jobId: job.id,
+          userId: app.user_id,
+          roleId,
+          code: getDiscordErrorCode(err),
+          error: err instanceof Error ? err.message : String(err),
+        });
+        warnings.push("Could not remove the granted faction role (check ManageRoles and role hierarchy).");
+      }
+    }
+  }
+
+  const dmWarning = await sendUserDmSafe(
+    client,
+    app.user_id,
+    `Your character${app.character_name ? ` **${escapeMarkdownAndLinks(app.character_name)}**` : ""} has been marked **CK (Character Killed)**.\nReason: ${escapeMarkdownAndLinks(reason)}`,
+  );
+  if (dmWarning) warnings.push(dmWarning);
+
+  await postToLogChannel(
+    client,
+    buildLogEmbed(
+      "Member CK'd (Web Portal)",
+      {
+        Applicant: formatApplicant(app),
+        "Character Name": formatCharacterName(app),
+        "CK'd By": staffId ? `<@${staffId}>` : "Staff",
+        ...(roleId ? { "Role Removed": `<@&${roleId}>` } : {}),
+        Reason: escapeMarkdownAndLinks(reason),
+        "Application ID": app.id,
+        ...(warnings.length > 0 ? { Warnings: warnings.join(" ") } : {}),
+        ...portalUrlField(app.id),
+      },
+      COLORS.ck,
+    ),
+  );
+
+  await BotJobsRepo.complete(job.id, {
+    last_error: warnings.length > 0 ? warnings.join(" ") : null,
+  });
+}
+
+async function handleOpenInterview(client: Client, job: BotJobRow): Promise<void> {
+  const app = await ApplicationsRepo.getById(job.application_id);
+  if (!app) {
+    await BotJobsRepo.fail(job.id, "Application record not found.", false);
+    return;
+  }
+
+  if (app.interview_thread_id) {
+    await BotJobsRepo.complete(job.id, {
+      discord_thread_id: app.interview_thread_id,
+      last_error: "Interview thread already existed.",
+    });
+    return;
+  }
+
+  const targetChannelId = config.APPLICATION_REVIEW_CHANNEL_ID ?? config.APPLICATION_LOG_CHANNEL_ID;
+  const channel = await client.channels.fetch(targetChannelId).catch(() => null);
+  if (!channel || !(channel instanceof TextChannel)) {
+    await BotJobsRepo.fail(
+      job.id,
+      "APPLICATION_REVIEW_CHANNEL_ID (or APPLICATION_LOG_CHANNEL_ID fallback) must be a standard guild text channel to create private interview threads.",
+      false,
+    );
+    return;
+  }
+
+  const botMember = await channel.guild.members.fetchMe();
+  const perms = channel.permissionsFor(botMember);
+  const required: Array<[bigint, string]> = [
+    [PermissionFlagsBits.ViewChannel, "ViewChannel"],
+    [PermissionFlagsBits.CreatePrivateThreads, "CreatePrivateThreads"],
+    [PermissionFlagsBits.SendMessagesInThreads, "SendMessagesInThreads"],
+    [PermissionFlagsBits.EmbedLinks, "EmbedLinks"],
+  ];
+  const missing = required.filter(([flag]) => !perms?.has(flag)).map(([, label]) => label);
+  if (missing.length > 0) {
+    await BotJobsRepo.fail(job.id, `Missing permissions in #${channel.name}: ${missing.join(", ")}.`, true);
+    return;
+  }
+
+  const slug = sanitizeChannelNameFragment(app.character_name ?? app.username, 60);
+  const threadName = `interview-${slug}-${app.id.slice(0, 8)}`;
+
+  const thread = await channel.threads.create({
+    name: threadName,
+    autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek,
+    type: ChannelType.PrivateThread,
+    invitable: false,
+    reason: `Interview thread opened for application ${app.id}`,
+  });
+
+  const warnings: string[] = [];
+
+  try {
+    await thread.members.add(app.user_id);
+  } catch (err) {
+    logWarn("Failed to add applicant to interview thread", {
+      jobId: job.id,
+      threadId: thread.id,
+      userId: app.user_id,
+      code: getDiscordErrorCode(err),
+      error: err instanceof Error ? err.message : String(err),
+    });
+    warnings.push("Could not add applicant to interview thread (they may have left the server).");
+  }
+
+  if (job.requested_by && SNOWFLAKE_RE.test(job.requested_by) && job.requested_by !== app.user_id) {
+    try {
+      await thread.members.add(job.requested_by);
+    } catch (err) {
+      logWarn("Failed to add requesting staff member to interview thread", {
+        jobId: job.id,
+        threadId: thread.id,
+        staffId: job.requested_by,
+        code: getDiscordErrorCode(err),
+        error: err instanceof Error ? err.message : String(err),
+      });
+      warnings.push("Could not add requesting staff member to interview thread.");
+    }
+  }
+
+  const sent = await thread.send({
+    embeds: [
+      buildLogEmbed(
+        "Application Interview Thread",
+        {
+          Applicant: formatApplicant(app),
+          "Character Name": formatCharacterName(app),
+          "IC / OOC Age": `${app.character_age ?? "—"} / ${app.ooc_age ?? "—"}`,
+          Status: formatStatusBadge(app.status),
+          "Requested By": job.requested_by && SNOWFLAKE_RE.test(job.requested_by) ? `<@${job.requested_by}>` : "Staff",
+          "Application ID": app.id,
+        },
+        COLORS.info,
+      ),
+    ],
+    components: buildPortalLinkRow(app.id),
+    allowedMentions: { parse: [] },
+  });
+
+  await BotJobsRepo.setApplicationInterviewThread(app.id, thread.id);
+  await BotJobsRepo.complete(job.id, {
+    discord_thread_id: thread.id,
+    discord_message_id: sent.id,
+    last_error: warnings.length > 0 ? warnings.join(" ") : null,
+  });
+}
+
+async function processJob(client: Client, job: BotJobRow): Promise<void> {
+  try {
+    switch (job.job_type) {
+      case "NOTIFY_SUBMITTED":
+        await handleNotifySubmitted(client, job);
+        return;
+      case "APPROVE_SYNC":
+        await handleApproveSync(client, job);
+        return;
+      case "REJECT_SYNC":
+        await handleRejectSync(client, job);
+        return;
+      case "CK_SYNC":
+        await handleCkSync(client, job);
+        return;
+      case "OPEN_INTERVIEW":
+        await handleOpenInterview(client, job);
+        return;
+      default:
+        await BotJobsRepo.fail(job.id, `Unknown job_type: ${String(job.job_type)}`, false);
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logError("Bot job execution failed", err, {
+      jobId: job.id,
+      jobType: job.job_type,
+      applicationId: job.application_id,
+      attempt: job.attempts,
+    });
+    await BotJobsRepo.fail(job.id, message, true).catch((failErr) =>
+      logError("Failed to record bot job failure status", failErr, { jobId: job.id }),
+    );
+  }
+}
+
+async function runPollTick(client: Client): Promise<void> {
+  if (isPolling || stopped) return;
+  isPolling = true;
+
+  try {
+    const jobs = await BotJobsRepo.claim(MAX_CLAIM_BATCH);
+    if (jobs.length === 0) return;
+
+    logInfo("Claimed bot outbox jobs", { count: jobs.length });
+    for (const job of jobs) {
+      if (stopped) break;
+      await processJob(client, job);
+    }
+  } catch (err) {
+    logError("Bot job worker poll tick failed", err);
+  } finally {
+    isPolling = false;
+  }
+}
+
+/** Starts polling Supabase bot_jobs for web portal outbox jobs. Safe to call once on ClientReady. */
+export function startBotJobWorker(client: Client): void {
+  if (pollTimer !== null) return;
+  stopped = false;
+
+  pollTimer = setInterval(() => {
+    void runPollTick(client);
+  }, config.BOT_JOB_POLL_MS);
+  pollTimer.unref?.();
+
+  logInfo("Started bot job outbox worker", { pollIntervalMs: config.BOT_JOB_POLL_MS });
+  void runPollTick(client);
+}
+
+/** Stops the outbox poll interval cleanly during graceful shutdown. */
+export function stopBotJobWorker(): void {
+  stopped = true;
+  if (pollTimer !== null) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+    logInfo("Stopped bot job outbox worker");
+  }
+}
