@@ -21,6 +21,7 @@ import type {
   SessionUser,
 } from "@/lib/types";
 import { BotSyncBadge } from "./BotSyncBadge";
+import { BulkRoleUpdatePanel } from "./BulkRoleUpdatePanel";
 import { ConfirmReasonModal } from "./ConfirmReasonModal";
 import { DiscordMark } from "./DiscordMark";
 import { StaffTabs } from "./StaffTabs";
@@ -228,6 +229,8 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
           <span>{bannerError}</span>
         </div>
       ) : null}
+
+      <BulkRoleUpdatePanel onApplied={() => loadRoster(true)} />
 
       <section className="dossier-card space-y-4 p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

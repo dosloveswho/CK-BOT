@@ -646,13 +646,16 @@ async function handleRoleChangeSync(client: Client, job: BotJobRow): Promise<voi
   await handleMemberCacheUpdate(refreshedMember);
 
   const heading = kind === "promotion" ? "Member Promoted (Web Portal)" : "Role Request Approved (Web Portal)";
+  const sendDm = payload.send_dm !== false;
   const dmText =
     kind === "promotion"
       ? `Your faction rank has been updated to **${escapeMarkdownAndLinks(targetRole.name)}**!${reason ? `\nNote: ${escapeMarkdownAndLinks(reason)}` : ""}`
       : `Your role request for **${escapeMarkdownAndLinks(targetRole.name)}** has been **APPROVED**!${reason ? `\nNote: ${escapeMarkdownAndLinks(reason)}` : ""}`;
 
-  const dmWarning = await sendUserDmSafe(client, userId, dmText);
-  if (dmWarning) warnings.push(dmWarning);
+  if (sendDm) {
+    const dmWarning = await sendUserDmSafe(client, userId, dmText);
+    if (dmWarning) warnings.push(dmWarning);
+  }
 
   await postToLogChannel(
     client,
