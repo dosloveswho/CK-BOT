@@ -4,6 +4,7 @@ import {
   CustomIds,
   parseApproveRoleSelectId,
   parseCkModalId,
+  parseCloseAllConfirmId,
   parseRejectModalId,
 } from "../customIds";
 import { commandsByName } from "../commands/registry";
@@ -24,6 +25,8 @@ import {
 import { handleRejectModal } from "../interactions/rejectModal";
 import { handleCkModal } from "../interactions/ckModal";
 import {
+  handleCloseAllCancelButton,
+  handleCloseAllConfirmButton,
   handleCloseCancelButton,
   handleCloseConfirmButton,
   handleCloseTicketButton,
@@ -117,7 +120,18 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
           return void (await handleCloseConfirmButton(interaction));
         case CustomIds.closeCancelButton:
           return void (await handleCloseCancelButton(interaction));
+        case CustomIds.closeAllCancelButton:
+          return void (await handleCloseAllCancelButton(interaction));
         default:
+          if (interaction.customId.startsWith(`${CustomIds.closeAllConfirmButton}:`)) {
+            const parsedScope = parseCloseAllConfirmId(interaction.customId);
+            if (!parsedScope) {
+              logWarn("Malformed closeAllConfirmButton customId received", meta);
+              await replyError(interaction, "This bulk-close confirmation is outdated or invalid. Please run `/close_all` again.");
+              return;
+            }
+            return void (await handleCloseAllConfirmButton(interaction, parsedScope));
+          }
           logWarn("Unknown button customId received", meta);
           await replyError(interaction, "This button is outdated or no longer supported. Please run `/resend` or contact staff.");
           return;

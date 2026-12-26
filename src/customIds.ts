@@ -21,6 +21,8 @@ export const CustomIds = {
   closeButton: "faction:close",
   closeConfirmButton: "faction:close:confirm",
   closeCancelButton: "faction:close:cancel",
+  closeAllConfirmButton: "faction:close_all:confirm",
+  closeAllCancelButton: "faction:close_all:cancel",
 } as const;
 
 export const CLOSE_CANCEL_BUTTON = CustomIds.closeCancelButton;
@@ -93,4 +95,18 @@ export function buildCkModalId(applicationId: string, messageId: string): string
 
 export function parseCkModalId(customId: string): BoundComponentContext | null {
   return parseBoundCustomId(CustomIds.ckModal, customId);
+}
+
+export type CloseAllScope = "decided" | "all";
+
+export function buildCloseAllConfirmId(scope: CloseAllScope): string {
+  return `${CustomIds.closeAllConfirmButton}:${scope}`;
+}
+
+export function parseCloseAllConfirmId(customId: string): CloseAllScope | null {
+  const prefix = `${CustomIds.closeAllConfirmButton}:`;
+  if (!customId.startsWith(prefix)) return null;
+  const scope = customId.slice(prefix.length);
+  if (scope === "decided" || scope === "all") return scope;
+  return null;
 }
