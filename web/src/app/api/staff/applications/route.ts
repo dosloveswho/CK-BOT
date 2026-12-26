@@ -89,7 +89,7 @@ export async function GET(request: Request) {
       }
 
       for (const job of (jobsRes.data ?? []) as BotJobRow[]) {
-        if (!latestJobByAppId.has(job.application_id)) {
+        if (job.application_id && !latestJobByAppId.has(job.application_id)) {
           latestJobByAppId.set(job.application_id, job);
         }
       }

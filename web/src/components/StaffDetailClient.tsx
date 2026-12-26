@@ -69,9 +69,11 @@ function extractRoleMetadata(action: StaffActionRow): string | null {
         ? meta.assignedRoleId
         : typeof meta.role_id === "string"
           ? meta.role_id
-          : typeof meta.roleId === "string"
-            ? meta.roleId
-            : null;
+          : typeof meta.new_role_id === "string"
+            ? meta.new_role_id
+            : typeof meta.roleId === "string"
+              ? meta.roleId
+              : null;
   if (roleName && roleId) return `${roleName} (${roleId})`;
   return roleName || roleId || null;
 }
@@ -86,10 +88,12 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
   const [notFound, setNotFound] = useState(false);
 
   const [selectedRoleId, setSelectedRoleId] = useState<string>("");
+  const [promoteRoleId, setPromoteRoleId] = useState<string>("");
+  const [promoteReason, setPromoteReason] = useState<string>("");
   const [copiedId, setCopiedId] = useState(false);
 
   const [actionBusy, setActionBusy] = useState<
-    null | "approve" | "reject" | "ck" | "interview"
+    null | "approve" | "reject" | "ck" | "interview" | "promote"
   >(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -308,6 +312,48 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
       await fetchDetail({ silent: true });
     } catch {
       setModalError("Network error while submitting decision.");
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const handlePromote = async () => {
+    if (!promoteRoleId || actionBusy) return;
+    setActionBusy("promote");
+    setActionError(null);
+    setActionSuccess(null);
+
+    try {
+      const res = await fetch(
+        `/api/staff/applications/${encodeURIComponent(applicationId)}/promote`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            roleId: promoteRoleId,
+            reason: promoteReason.trim() || null,
+          }),
+        },
+      );
+
+      if (res.status === 401) {
+        setUser(null);
+        return;
+      }
+
+      if (!res.ok) {
+        const payload = (await res.json().catch(() => null)) as ApiErrorResponse | null;
+        setActionError(payload?.error || "Could not promote member.");
+        return;
+      }
+
+      setPromoteRoleId("");
+      setPromoteReason("");
+      setActionSuccess("Rank change saved. Bot role swap has been queued.");
+      await fetchDetail({ silent: true });
+    } catch {
+      setActionError("Network error while promoting member.");
     } finally {
       setActionBusy(null);
     }
@@ -1016,6 +1062,69 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
                       </span>
                     )}
                   </div>
+                </div>
+
+                {/* Promote / Change Role */}
+                <div className="space-y-2.5 rounded-lg border border-[#232732] bg-[#171a21] p-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#e7b455]">
+                      Promote / Change Role
+                    </span>
+                    <span className="font-mono text-[10px] text-[#697282]">Swaps rank</span>
+                  </div>
+
+                  {allowlistedRoles.length === 0 ? (
+                    <p className="text-xs text-[#ecc16b]">
+                      Sync <span className="font-mono">APPROVED_ROLE_IDS</span> to enable role changes.
+                    </p>
+                  ) : (
+                    <>
+                      <select
+                        aria-label="New rank role"
+                        value={promoteRoleId}
+                        onChange={(e) => setPromoteRoleId(e.target.value)}
+                        className="dossier-input py-2 text-xs"
+                      >
+                        <option value="">Select new role…</option>
+                        {allowlistedRoles.map((role) => {
+                          const isCurrent = role.role_id === application.assigned_role_id;
+                          return (
+                            <option
+                              key={role.role_id}
+                              value={role.role_id}
+                              disabled={isCurrent}
+                            >
+                              {role.name}
+                              {isCurrent ? " (Current)" : ""}
+                            </option>
+                          );
+                        })}
+                      </select>
+
+                      <input
+                        type="text"
+                        value={promoteReason}
+                        onChange={(e) => setPromoteReason(e.target.value)}
+                        maxLength={500}
+                        placeholder="Optional note / promotion reason…"
+                        className="dossier-input py-2 text-xs"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={handlePromote}
+                        disabled={!promoteRoleId || actionBusy !== null}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#d99a2b] bg-[#d99a2b] px-3 py-2 text-xs font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5a83c] disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        {actionBusy === "promote" ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <UserCheck className="h-3.5 w-3.5" />
+                        )}
+                        <span>Promote / Update Role</span>
+                      </button>
+                    </>
+                  )}
                 </div>
 
                 <button

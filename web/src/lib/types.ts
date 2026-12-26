@@ -19,14 +19,22 @@ export type StaffActionType =
   | "AGREEMENT_ACCEPTED"
   | "AGREEMENT_DECLINED"
   | "CLOSE_CANCELLED"
-  | "ANONYMIZED";
+  | "ANONYMIZED"
+  | "PROMOTED"
+  | "ROLE_REQUEST_APPROVED"
+  | "ROLE_REQUEST_REJECTED";
 
 export type BotJobType =
   | "NOTIFY_SUBMITTED"
   | "APPROVE_SYNC"
   | "REJECT_SYNC"
   | "CK_SYNC"
-  | "OPEN_INTERVIEW";
+  | "OPEN_INTERVIEW"
+  | "ROLE_REQUEST_NOTIFY"
+  | "ROLE_CHANGE_SYNC";
+
+export type RoleRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type RoleRequestStatusFilter = "ALL" | RoleRequestStatus;
 
 export type BotJobStatus = "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
 
@@ -123,7 +131,8 @@ export interface ApplicationDraftRow {
 
 export interface BotJobRow {
   id: string;
-  application_id: string;
+  application_id: string | null;
+  role_request_id?: string | null;
   job_type: BotJobType;
   payload: Record<string, unknown>;
   status: BotJobStatus;
@@ -251,6 +260,45 @@ export interface StaffNoteResponse {
 export interface RetryJobResponse {
   ok: true;
   retried: true;
+}
+
+export interface RoleRequestRow {
+  id: string;
+  user_id: string;
+  username: string;
+  application_id: string | null;
+  current_role_id: string | null;
+  current_role_name: string | null;
+  requested_role_id: string;
+  requested_role_name: string;
+  reason: string;
+  status: RoleRequestStatus;
+  reviewed_by: string | null;
+  reviewed_by_username: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RolesMeResponse {
+  isGuildMember: boolean;
+  currentRoles: GuildRoleCacheRow[];
+  allowlistedRoles: GuildRoleCacheRow[];
+  activeRequest: RoleRequestRow | null;
+  pastRequests: RoleRequestRow[];
+}
+
+export interface StaffRoleRequestListItem extends RoleRequestRow {
+  latestJob: BotJobRow | null;
+}
+
+export type StaffRoleRequestCounts = Record<RoleRequestStatusFilter, number>;
+
+export interface StaffRoleRequestsListResponse {
+  items: StaffRoleRequestListItem[];
+  counts: StaffRoleRequestCounts;
+  allowlistedRoles: GuildRoleCacheRow[];
 }
 
 export interface ApiErrorResponse {

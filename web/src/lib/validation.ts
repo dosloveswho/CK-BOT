@@ -211,6 +211,43 @@ export const approveApplicationSchema = z.object({
   roleId: snowflakeSchema,
 });
 
+export const promoteMemberSchema = z.object({
+  roleId: snowflakeSchema,
+  reason: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((val) => {
+      if (!val) return null;
+      const cleaned = normalizeInput(val, { allowNewlines: true });
+      return cleaned.length > 0 ? cleaned : null;
+    })
+    .refine((val) => val === null || val.length <= 500, "Reason must be at most 500 characters."),
+});
+
+export const submitRoleRequestSchema = z.object({
+  requestedRoleId: snowflakeSchema,
+  reason: normalizedMultilineString("Reason / Proof", 5, 1000),
+});
+
+export const approveRoleRequestSchema = z.object({
+  roleId: snowflakeSchema.optional(),
+  reviewNote: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((val) => {
+      if (!val) return null;
+      const cleaned = normalizeInput(val, { allowNewlines: true });
+      return cleaned.length > 0 ? cleaned : null;
+    })
+    .refine((val) => val === null || val.length <= 500, "Note must be at most 500 characters."),
+});
+
+export const rejectRoleRequestSchema = z.object({
+  reviewNote: normalizedMultilineString("Reason", 1, 500),
+});
+
 export const reasonSchema = z.object({
   reason: normalizedMultilineString(
     "Reason",

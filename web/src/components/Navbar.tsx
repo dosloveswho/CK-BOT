@@ -19,6 +19,7 @@ export function Navbar({ factionName, user }: NavbarProps) {
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   const isApplyActive = pathname === "/apply" || pathname.startsWith("/apply/");
+  const isRolesActive = pathname === "/roles" || pathname.startsWith("/roles/");
   const isStaffActive = pathname === "/staff" || pathname.startsWith("/staff/");
 
   const handleLogout = async () => {
@@ -62,6 +63,16 @@ export function Navbar({ factionName, user }: NavbarProps) {
               }`}
             >
               Apply
+            </Link>
+            <Link
+              href="/roles"
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                isRolesActive
+                  ? "bg-[#171a21] text-[#f3f4f6]"
+                  : "text-[#9aa3b2] hover:bg-[#111318] hover:text-[#f3f4f6]"
+              }`}
+            >
+              Roles
             </Link>
             {user?.isStaff ? (
               <Link

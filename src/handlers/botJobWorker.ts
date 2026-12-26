@@ -13,6 +13,7 @@ import { config } from "../config";
 import { SNOWFLAKE_RE } from "../customIds";
 import { ApplicationsRepo } from "../db/applicationsRepo";
 import { BotJobsRepo } from "../db/botJobsRepo";
+import { RoleRequestsRepo } from "../db/roleRequestsRepo";
 import { ApplicationRow, BotJobRow } from "../types";
 import { buildLogEmbed, COLORS, formatAgreementVersion, formatStatusBadge } from "../utils/embeds";
 import { logError, logInfo, logWarn, postToLogChannel } from "../utils/logger";
@@ -101,6 +102,10 @@ async function sendUserDmSafe(client: Client, userId: string, content: string): 
 }
 
 async function handleNotifySubmitted(client: Client, job: BotJobRow): Promise<void> {
+  if (!job.application_id) {
+    await BotJobsRepo.fail(job.id, "Missing application_id for NOTIFY_SUBMITTED.", false);
+    return;
+  }
   const app = await ApplicationsRepo.getById(job.application_id);
   if (!app) {
     await BotJobsRepo.fail(job.id, "Application record not found.", false);
@@ -137,6 +142,10 @@ async function handleNotifySubmitted(client: Client, job: BotJobRow): Promise<vo
 }
 
 async function handleApproveSync(client: Client, job: BotJobRow): Promise<void> {
+  if (!job.application_id) {
+    await BotJobsRepo.fail(job.id, "Missing application_id for APPROVE_SYNC.", false);
+    return;
+  }
   const app = await ApplicationsRepo.getById(job.application_id);
   if (!app) {
     await BotJobsRepo.fail(job.id, "Application record not found.", false);
@@ -238,6 +247,10 @@ async function handleApproveSync(client: Client, job: BotJobRow): Promise<void> 
 }
 
 async function handleRejectSync(client: Client, job: BotJobRow): Promise<void> {
+  if (!job.application_id) {
+    await BotJobsRepo.fail(job.id, "Missing application_id for REJECT_SYNC.", false);
+    return;
+  }
   const app = await ApplicationsRepo.getById(job.application_id);
   if (!app) {
     await BotJobsRepo.fail(job.id, "Application record not found.", false);
@@ -279,6 +292,10 @@ async function handleRejectSync(client: Client, job: BotJobRow): Promise<void> {
 }
 
 async function handleCkSync(client: Client, job: BotJobRow): Promise<void> {
+  if (!job.application_id) {
+    await BotJobsRepo.fail(job.id, "Missing application_id for CK_SYNC.", false);
+    return;
+  }
   const app = await ApplicationsRepo.getById(job.application_id);
   if (!app) {
     await BotJobsRepo.fail(job.id, "Application record not found.", false);
@@ -347,6 +364,10 @@ async function handleCkSync(client: Client, job: BotJobRow): Promise<void> {
 }
 
 async function handleOpenInterview(client: Client, job: BotJobRow): Promise<void> {
+  if (!job.application_id) {
+    await BotJobsRepo.fail(job.id, "Missing application_id for OPEN_INTERVIEW.", false);
+    return;
+  }
   const app = await ApplicationsRepo.getById(job.application_id);
   if (!app) {
     await BotJobsRepo.fail(job.id, "Application record not found.", false);
@@ -454,6 +475,199 @@ async function handleOpenInterview(client: Client, job: BotJobRow): Promise<void
   });
 }
 
+async function handleRoleRequestNotify(client: Client, job: BotJobRow): Promise<void> {
+  if (!job.role_request_id) {
+    await BotJobsRepo.fail(job.id, "Missing role_request_id for ROLE_REQUEST_NOTIFY.", false);
+    return;
+  }
+  const req = await RoleRequestsRepo.getById(job.role_request_id);
+  if (!req) {
+    await BotJobsRepo.fail(job.id, "Role request record not found.", false);
+    return;
+  }
+
+  const targetChannelId = config.APPLICATION_REVIEW_CHANNEL_ID ?? config.APPLICATION_LOG_CHANNEL_ID;
+  const channel = await client.channels.fetch(targetChannelId).catch(() => null);
+  if (!channel || !channel.isTextBased() || channel.isDMBased() || !("send" in channel)) {
+    await BotJobsRepo.fail(job.id, "Review/log channel is unreachable or not a sendable guild channel.", true);
+    return;
+  }
+
+  const components = config.WEB_PORTAL_URL
+    ? [
+        new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder()
+            .setStyle(ButtonStyle.Link)
+            .setLabel("Review Role Requests")
+            .setURL(`${config.WEB_PORTAL_URL}/staff/roles`),
+        ),
+      ]
+    : [];
+
+  const embed = buildLogEmbed(
+    "New Role / Promotion Request",
+    {
+      Member: `<@${req.user_id}> (${escapeMarkdownAndLinks(req.username)})`,
+      "Current Role": req.current_role_name ? escapeMarkdownAndLinks(req.current_role_name) : "None",
+      "Requested Role": `<@&${req.requested_role_id}> (${escapeMarkdownAndLinks(req.requested_role_name)})`,
+      Reason: escapeMarkdownAndLinks(req.reason),
+      "Request ID": req.id,
+    },
+    COLORS.pending,
+  );
+
+  const sent = await channel.send({
+    embeds: [embed],
+    components,
+    allowedMentions: { parse: [] },
+  });
+
+  await BotJobsRepo.complete(job.id, { discord_message_id: sent.id });
+}
+
+async function handleRoleChangeSync(client: Client, job: BotJobRow): Promise<void> {
+  const payload = job.payload ?? {};
+  const mode = getString(payload.mode) ?? "swap_role";
+  const kind = getString(payload.kind) ?? "promotion";
+  const userId = getString(payload.user_id);
+  const newRoleId = getString(payload.new_role_id);
+  const newRoleName = getString(payload.new_role_name) ?? newRoleId ?? "Unknown Role";
+  const staffId = getString(payload.staff_id);
+  const reason = getString(payload.reason);
+
+  if (!userId || !SNOWFLAKE_RE.test(userId)) {
+    await BotJobsRepo.fail(job.id, "Missing or invalid user_id in ROLE_CHANGE_SYNC payload.", false);
+    return;
+  }
+
+  const warnings: string[] = [];
+
+  if (mode === "notify_rejected") {
+    const dmWarning = await sendUserDmSafe(
+      client,
+      userId,
+      `Your role request for **${escapeMarkdownAndLinks(newRoleName)}** has been **REJECTED**.${reason ? `\nReason: ${escapeMarkdownAndLinks(reason)}` : ""}`,
+    );
+    if (dmWarning) warnings.push(dmWarning);
+
+    await postToLogChannel(
+      client,
+      buildLogEmbed(
+        "Role Request Rejected",
+        {
+          Member: `<@${userId}>`,
+          "Requested Role": newRoleId && SNOWFLAKE_RE.test(newRoleId) ? `<@&${newRoleId}>` : escapeMarkdownAndLinks(newRoleName),
+          "Reviewed By": staffId && SNOWFLAKE_RE.test(staffId) ? `<@${staffId}>` : "Staff",
+          ...(reason ? { Reason: escapeMarkdownAndLinks(reason) } : {}),
+          ...(warnings.length > 0 ? { Warnings: warnings.join(" ") } : {}),
+        },
+        COLORS.rejected,
+      ),
+    );
+
+    await BotJobsRepo.complete(job.id, { last_error: warnings.length > 0 ? warnings.join(" ") : null });
+    return;
+  }
+
+  if (!newRoleId || !SNOWFLAKE_RE.test(newRoleId)) {
+    await BotJobsRepo.fail(job.id, "Missing or invalid new_role_id in ROLE_CHANGE_SYNC payload.", false);
+    return;
+  }
+  if (!config.APPROVED_ROLE_IDS.includes(newRoleId)) {
+    await BotJobsRepo.fail(job.id, `Role ${newRoleId} is not in APPROVED_ROLE_IDS.`, false);
+    return;
+  }
+
+  const guild = await client.guilds.fetch(config.DISCORD_GUILD_ID);
+  const botMember = await guild.members.fetchMe();
+  const targetRole = await guild.roles.fetch(newRoleId).catch(() => null);
+  if (!targetRole || targetRole.id === guild.id || targetRole.managed) {
+    await BotJobsRepo.fail(job.id, `Role ${newRoleId} does not exist or cannot be manually assigned.`, false);
+    return;
+  }
+  if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles) || !targetRole.editable) {
+    await BotJobsRepo.fail(
+      job.id,
+      `Bot cannot assign role "${targetRole.name}" (check ManageRoles permission and role hierarchy).`,
+      true,
+    );
+    return;
+  }
+
+  const memberResult = await fetchGuildMemberFresh(client, userId);
+  if (!memberResult.ok) {
+    if (memberResult.kind === "not_found") {
+      await BotJobsRepo.fail(job.id, "Member is no longer in the Discord server.", false);
+    } else {
+      await BotJobsRepo.fail(job.id, `Failed to fetch member: ${memberResult.error}`, true);
+    }
+    return;
+  }
+
+  const member = memberResult.member;
+  const auditReason =
+    kind === "promotion"
+      ? `Member promoted via web portal${staffId ? ` by ${staffId}` : ""}`
+      : `Role request approved via web portal${staffId ? ` by ${staffId}` : ""}`;
+
+  // Swap mode: remove any other allowlisted rank roles currently held by this member.
+  const removedRoleIds: string[] = [];
+  for (const existingRoleId of config.APPROVED_ROLE_IDS) {
+    if (existingRoleId === newRoleId) continue;
+    if (!member.roles.cache.has(existingRoleId)) continue;
+    const oldRole = guild.roles.cache.get(existingRoleId);
+    if (oldRole && !oldRole.editable) {
+      warnings.push(`Could not remove previous role "${oldRole.name}" (role hierarchy).`);
+      continue;
+    }
+    try {
+      await member.roles.remove(existingRoleId, auditReason);
+      removedRoleIds.push(existingRoleId);
+    } catch (err) {
+      logWarn("Failed to remove previous allowlisted role during ROLE_CHANGE_SYNC", {
+        jobId: job.id,
+        userId,
+        existingRoleId,
+        code: getDiscordErrorCode(err),
+        error: err instanceof Error ? err.message : String(err),
+      });
+      warnings.push(`Could not remove previous role (${existingRoleId}).`);
+    }
+  }
+
+  if (!member.roles.cache.has(newRoleId)) {
+    await member.roles.add(newRoleId, auditReason);
+  }
+
+  const heading = kind === "promotion" ? "Member Promoted (Web Portal)" : "Role Request Approved (Web Portal)";
+  const dmText =
+    kind === "promotion"
+      ? `Your faction rank has been updated to **${escapeMarkdownAndLinks(targetRole.name)}**!${reason ? `\nNote: ${escapeMarkdownAndLinks(reason)}` : ""}`
+      : `Your role request for **${escapeMarkdownAndLinks(targetRole.name)}** has been **APPROVED**!${reason ? `\nNote: ${escapeMarkdownAndLinks(reason)}` : ""}`;
+
+  const dmWarning = await sendUserDmSafe(client, userId, dmText);
+  if (dmWarning) warnings.push(dmWarning);
+
+  await postToLogChannel(
+    client,
+    buildLogEmbed(
+      heading,
+      {
+        Member: `<@${userId}>`,
+        ...(removedRoleIds.length > 0 ? { "Previous Role(s) Removed": removedRoleIds.map((r) => `<@&${r}>`).join(", ") } : {}),
+        "New Role": `<@&${newRoleId}>`,
+        "Updated By": staffId && SNOWFLAKE_RE.test(staffId) ? `<@${staffId}>` : "Staff",
+        ...(reason ? { Reason: escapeMarkdownAndLinks(reason) } : {}),
+        ...(warnings.length > 0 ? { Warnings: warnings.join(" ") } : {}),
+        ...(job.application_id ? portalUrlField(job.application_id) : {}),
+      },
+      COLORS.approved,
+    ),
+  );
+
+  await BotJobsRepo.complete(job.id, { last_error: warnings.length > 0 ? warnings.join(" ") : null });
+}
+
 async function processJob(client: Client, job: BotJobRow): Promise<void> {
   try {
     switch (job.job_type) {
@@ -471,6 +685,12 @@ async function processJob(client: Client, job: BotJobRow): Promise<void> {
         return;
       case "OPEN_INTERVIEW":
         await handleOpenInterview(client, job);
+        return;
+      case "ROLE_REQUEST_NOTIFY":
+        await handleRoleRequestNotify(client, job);
+        return;
+      case "ROLE_CHANGE_SYNC":
+        await handleRoleChangeSync(client, job);
         return;
       default:
         await BotJobsRepo.fail(job.id, `Unknown job_type: ${String(job.job_type)}`, false);

@@ -39,6 +39,10 @@ export function formatJobTypeLabel(jobType: BotJobType): string {
       return "CK Sync";
     case "OPEN_INTERVIEW":
       return "Interview Thread";
+    case "ROLE_REQUEST_NOTIFY":
+      return "Role Request Alert";
+    case "ROLE_CHANGE_SYNC":
+      return "Role Sync";
     default:
       return String(jobType);
   }
@@ -83,6 +87,12 @@ export function formatStaffActionLabel(action: StaffActionType): string {
       return "Close Cancelled";
     case "ANONYMIZED":
       return "Data Anonymized";
+    case "PROMOTED":
+      return "Promoted / Role Changed";
+    case "ROLE_REQUEST_APPROVED":
+      return "Role Request Approved";
+    case "ROLE_REQUEST_REJECTED":
+      return "Role Request Rejected";
     default:
       return String(action);
   }
