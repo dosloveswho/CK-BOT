@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  Download,
   Inbox,
   RefreshCw,
   Search,
@@ -20,10 +21,12 @@ import type {
   ApplicationStatusFilter,
   SessionUser,
   StaffApplicationsListResponse,
+  StaffMetricsResponse,
 } from "@/lib/types";
 import { STAFF_STATUS_FILTERS } from "@/lib/validation";
 import { BotSyncBadge } from "./BotSyncBadge";
 import { DiscordMark } from "./DiscordMark";
+import { StaffTabs } from "./StaffTabs";
 import { StatusBadge } from "./StatusBadge";
 import { TimestampText } from "./TimestampText";
 
@@ -49,6 +52,7 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
   const [page, setPage] = useState(1);
 
   const [data, setData] = useState<StaffApplicationsListResponse | null>(null);
+  const [metrics, setMetrics] = useState<StaffMetricsResponse | null>(null);
   const [loading, setLoading] = useState(Boolean(initialUser));
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -188,6 +192,20 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
     );
   }
 
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    void fetch("/api/staff/metrics", { cache: "no-store", credentials: "same-origin" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: StaffMetricsResponse | null) => {
+        if (!cancelled && json) setMetrics(json);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
   const counts = data?.counts;
   const items = data?.items ?? [];
   const totalPages = Math.max(1, data?.totalPages ?? 1);
@@ -204,28 +222,27 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
           <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
             Staff Review Queue
           </h1>
-          <div className="mt-3 inline-flex items-center gap-1 rounded-lg border border-[#232732] bg-[#111318] p-1">
-            <span className="rounded-md bg-[#1c2029] px-3 py-1 text-xs font-medium text-[#f3f4f6]">
-              Applications
-            </span>
-            <Link
-              href="/staff/roles"
-              className="rounded-md px-3 py-1 text-xs font-medium text-[#9aa3b2] transition-colors hover:text-[#f3f4f6]"
-            >
-              Role Requests
-            </Link>
-          </div>
+          <StaffTabs active="applications" />
         </div>
 
-        <button
-          type="button"
-          onClick={() => void fetchQueue({ silent: true })}
-          disabled={refreshing || loading}
-          className="inline-flex items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-          <span>Refresh</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/api/staff/export"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6]"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Export CSV</span>
+          </a>
+          <button
+            type="button"
+            onClick={() => void fetchQueue({ silent: true })}
+            disabled={refreshing || loading}
+            className="inline-flex items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </header>
 
       {/* Summary Counts Strip */}
@@ -236,6 +253,37 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
         <CountCard label="CK" value={counts?.CK} accent="deepRed" />
         <CountCard label="Total" value={counts?.ALL} accent="slate" className="col-span-2 sm:col-span-1" />
       </section>
+
+      {metrics ? (
+        <section className="grid gap-3 sm:grid-cols-3">
+          <div className="dossier-card px-4 py-3">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[#697282]">
+              Avg Review Time
+            </p>
+            <p className="mt-1 font-mono text-lg font-semibold text-[#f3f4f6]">
+              {metrics.avgReviewHours !== null ? `${metrics.avgReviewHours}h` : "—"}
+            </p>
+          </div>
+          <div className="dossier-card px-4 py-3">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[#697282]">
+              Promotions / Role Swaps
+            </p>
+            <p className="mt-1 font-mono text-lg font-semibold text-[#f3f4f6]">
+              {metrics.promotionsCount}
+            </p>
+          </div>
+          <div className="dossier-card px-4 py-3">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[#697282]">
+              Top Reviewer
+            </p>
+            <p className="mt-1 truncate text-sm font-semibold text-[#f3f4f6]">
+              {metrics.topReviewers[0]
+                ? `@${metrics.topReviewers[0].username} (${metrics.topReviewers[0].count})`
+                : "—"}
+            </p>
+          </div>
+        </section>
+      ) : null}
 
       {/* Filter Tabs + Search */}
       <section className="dossier-card space-y-4 p-4 sm:p-5">

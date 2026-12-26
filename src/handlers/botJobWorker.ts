@@ -17,6 +17,7 @@ import { RoleRequestsRepo } from "../db/roleRequestsRepo";
 import { ApplicationRow, BotJobRow } from "../types";
 import { buildLogEmbed, COLORS, formatAgreementVersion, formatStatusBadge } from "../utils/embeds";
 import { logError, logInfo, logWarn, postToLogChannel } from "../utils/logger";
+import { handleMemberCacheUpdate } from "./memberRosterSync";
 import { escapeMarkdownAndLinks, normalizeInput, sanitizeChannelNameFragment, truncateSafe } from "../utils/sanitize";
 
 const MAX_CLAIM_BATCH = 5;
@@ -193,6 +194,7 @@ async function handleApproveSync(client: Client, job: BotJobRow): Promise<void> 
 
   const member = memberResult.member;
   await member.roles.add(roleId, `Application ${app.id} approved via web portal`);
+  await handleMemberCacheUpdate(member);
 
   const warnings: string[] = [];
 
@@ -418,6 +420,9 @@ async function handleOpenInterview(client: Client, job: BotJobRow): Promise<void
     reason: `Interview thread opened for application ${app.id}`,
   });
 
+  // Persist interview_thread_id immediately after creation so retries never open duplicate threads.
+  await BotJobsRepo.setApplicationInterviewThread(app.id, thread.id);
+
   const warnings: string[] = [];
 
   try {
@@ -467,7 +472,6 @@ async function handleOpenInterview(client: Client, job: BotJobRow): Promise<void
     allowedMentions: { parse: [] },
   });
 
-  await BotJobsRepo.setApplicationInterviewThread(app.id, thread.id);
   await BotJobsRepo.complete(job.id, {
     discord_thread_id: thread.id,
     discord_message_id: sent.id,
@@ -638,6 +642,8 @@ async function handleRoleChangeSync(client: Client, job: BotJobRow): Promise<voi
   if (!member.roles.cache.has(newRoleId)) {
     await member.roles.add(newRoleId, auditReason);
   }
+  const refreshedMember = await guild.members.fetch({ user: userId, force: true }).catch(() => member);
+  await handleMemberCacheUpdate(refreshedMember);
 
   const heading = kind === "promotion" ? "Member Promoted (Web Portal)" : "Role Request Approved (Web Portal)";
   const dmText =
@@ -668,6 +674,81 @@ async function handleRoleChangeSync(client: Client, job: BotJobRow): Promise<voi
   await BotJobsRepo.complete(job.id, { last_error: warnings.length > 0 ? warnings.join(" ") : null });
 }
 
+async function handleDirectCkSync(client: Client, job: BotJobRow): Promise<void> {
+  const payload = job.payload ?? {};
+  const userId = getString(payload.user_id);
+  const staffId = getString(payload.staff_id);
+  const reason = getString(payload.reason) ?? "Marked CK via staff roster.";
+
+  if (!userId || !SNOWFLAKE_RE.test(userId)) {
+    await BotJobsRepo.fail(job.id, "Missing or invalid user_id in DIRECT_CK_SYNC payload.", false);
+    return;
+  }
+
+  const warnings: string[] = [];
+  const removedRoleIds: string[] = [];
+  const memberResult = await fetchGuildMemberFresh(client, userId);
+
+  if (!memberResult.ok) {
+    if (memberResult.kind === "not_found") {
+      warnings.push("Member is no longer in the Discord server; role removal skipped.");
+    } else {
+      await BotJobsRepo.fail(job.id, `Failed to fetch member for direct CK: ${memberResult.error}`, true);
+      return;
+    }
+  } else {
+    const member = memberResult.member;
+    for (const roleId of config.APPROVED_ROLE_IDS) {
+      if (!member.roles.cache.has(roleId)) continue;
+      const role = member.guild.roles.cache.get(roleId);
+      if (role && !role.editable) {
+        warnings.push(`Could not remove role "${role.name}" (role hierarchy).`);
+        continue;
+      }
+      try {
+        await member.roles.remove(roleId, `Direct CK via web portal${staffId ? ` by ${staffId}` : ""}`);
+        removedRoleIds.push(roleId);
+      } catch (err) {
+        logWarn("Failed to remove allowlisted role during DIRECT_CK_SYNC", {
+          jobId: job.id,
+          userId,
+          roleId,
+          code: getDiscordErrorCode(err),
+        });
+        warnings.push(`Could not remove role (${roleId}).`);
+      }
+    }
+    const refreshedMember = await member.guild.members.fetch({ user: userId, force: true }).catch(() => member);
+    await handleMemberCacheUpdate(refreshedMember);
+  }
+
+  const dmWarning = await sendUserDmSafe(
+    client,
+    userId,
+    `Your character has been marked **CK (Character Killed)**.\nReason: ${escapeMarkdownAndLinks(reason)}`,
+  );
+  if (dmWarning) warnings.push(dmWarning);
+
+  await postToLogChannel(
+    client,
+    buildLogEmbed(
+      "Member CK'd (Direct Roster Action)",
+      {
+        Member: `<@${userId}>`,
+        "CK'd By": staffId && SNOWFLAKE_RE.test(staffId) ? `<@${staffId}>` : "Staff",
+        ...(removedRoleIds.length > 0
+          ? { "Role(s) Removed": removedRoleIds.map((r) => `<@&${r}>`).join(", ") }
+          : {}),
+        Reason: escapeMarkdownAndLinks(reason),
+        ...(warnings.length > 0 ? { Warnings: warnings.join(" ") } : {}),
+      },
+      COLORS.ck,
+    ),
+  );
+
+  await BotJobsRepo.complete(job.id, { last_error: warnings.length > 0 ? warnings.join(" ") : null });
+}
+
 async function processJob(client: Client, job: BotJobRow): Promise<void> {
   try {
     switch (job.job_type) {
@@ -690,7 +771,11 @@ async function processJob(client: Client, job: BotJobRow): Promise<void> {
         await handleRoleRequestNotify(client, job);
         return;
       case "ROLE_CHANGE_SYNC":
+      case "DIRECT_ROLE_SYNC":
         await handleRoleChangeSync(client, job);
+        return;
+      case "DIRECT_CK_SYNC":
+        await handleDirectCkSync(client, job);
         return;
       default:
         await BotJobsRepo.fail(job.id, `Unknown job_type: ${String(job.job_type)}`, false);

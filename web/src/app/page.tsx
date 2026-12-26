@@ -11,6 +11,7 @@ import { Navbar } from "@/components/Navbar";
 import { readSession, refreshSessionRoles, toSessionUser } from "@/lib/auth";
 import { getPublicAgreementVersion, getPublicFactionName } from "@/lib/env";
 import { formatAgreementVersion } from "@/lib/formatting";
+import { getPortalSettings, isSafeHttpsUrl } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +71,11 @@ export default async function LandingPage({
 }: {
   searchParams: Promise<{ error?: string | string[] }>;
 }) {
-  const [existingSession, resolvedParams] = await Promise.all([readSession(), searchParams]);
+  const [existingSession, resolvedParams, settings] = await Promise.all([
+    readSession(),
+    searchParams,
+    getPortalSettings(),
+  ]);
   let session = existingSession;
   if (session) {
     const refreshed = await refreshSessionRoles(session);
@@ -116,18 +121,43 @@ export default async function LandingPage({
           />
 
           <div className="relative max-w-2xl">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#232732] bg-[#171a21] px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#9aa3b2]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#d99a2b]" aria-hidden="true" />
-              <span>Faction Recruitment Dossier</span>
+            <div className="mb-5 flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#232732] bg-[#171a21] px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#9aa3b2]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#d99a2b]" aria-hidden="true" />
+                <span>Faction Recruitment Dossier</span>
+              </div>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                  settings.recruitment_open
+                    ? "border-[#34a874]/40 bg-[#34a874]/10 text-[#7fd1aa]"
+                    : "border-[#d94f56]/40 bg-[#d94f56]/10 text-[#e6787d]"
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${settings.recruitment_open ? "bg-[#34a874]" : "bg-[#d94f56]"}`}
+                />
+                {settings.recruitment_open ? "Recruitment Open" : "Recruitment Closed"}
+              </span>
             </div>
+
+            {isSafeHttpsUrl(settings.banner_url) ? (
+              <div className="mb-6 overflow-hidden rounded-xl border border-[#232732]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={settings.banner_url!}
+                  alt={`${factionName} banner`}
+                  className="max-h-48 w-full object-cover"
+                />
+              </div>
+            ) : null}
 
             <h1 className="text-3xl font-semibold tracking-tight text-[#f3f4f6] sm:text-5xl">
               {factionName}
             </h1>
 
             <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#9aa3b2] sm:text-base">
-              Submit your character dossier in one focused page, sign in with Discord OAuth2 to
-              verify membership, and track staff review and role synchronization in real time.
+              {settings.tagline ||
+                "Submit your character dossier in one focused page, sign in with Discord OAuth2 to verify membership, and track staff review and role synchronization in real time."}
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -215,6 +245,17 @@ export default async function LandingPage({
             );
           })}
         </section>
+
+        {settings.faq_text?.trim() ? (
+          <section className="dossier-card mt-6 p-6 sm:p-8">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#697282]">
+              Briefing &amp; FAQ
+            </p>
+            <div className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#c9d1df]">
+              {settings.faq_text}
+            </div>
+          </section>
+        ) : null}
       </main>
     </>
   );

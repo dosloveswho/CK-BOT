@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -17,10 +17,39 @@ export function Navbar({ factionName, user }: NavbarProps) {
   const pathname = usePathname();
   const [loggingOut, setLoggingOut] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [pendingStaffCount, setPendingStaffCount] = useState<number>(0);
 
   const isApplyActive = pathname === "/apply" || pathname.startsWith("/apply/");
   const isRolesActive = pathname === "/roles" || pathname.startsWith("/roles/");
+  const isRulesActive = pathname === "/rules" || pathname.startsWith("/rules/");
+  const isRosterActive = pathname === "/roster";
   const isStaffActive = pathname === "/staff" || pathname.startsWith("/staff/");
+
+  useEffect(() => {
+    if (!user?.isStaff) {
+      setPendingStaffCount(0);
+      return;
+    }
+    let cancelled = false;
+    const loadBadge = async () => {
+      try {
+        const res = await fetch("/api/staff/badge", { cache: "no-store", credentials: "same-origin" });
+        if (!res.ok) return;
+        const json = (await res.json()) as { total?: number };
+        if (!cancelled && typeof json.total === "number") {
+          setPendingStaffCount(json.total);
+        }
+      } catch {
+        // Ignore badge polling hiccups silently.
+      }
+    };
+    void loadBadge();
+    const timer = window.setInterval(() => void loadBadge(), 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [user?.isStaff, pathname]);
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -76,6 +105,26 @@ export function Navbar({ factionName, user }: NavbarProps) {
             >
               Roles
             </Link>
+            <Link
+              href="/rules"
+              className={`hidden rounded-lg px-3 py-1.5 text-sm font-medium transition-colors sm:inline-block ${
+                isRulesActive
+                  ? "bg-[#171a21] text-[#f3f4f6]"
+                  : "text-[#9aa3b2] hover:bg-[#111318] hover:text-[#f3f4f6]"
+              }`}
+            >
+              Rules
+            </Link>
+            <Link
+              href="/roster"
+              className={`hidden rounded-lg px-3 py-1.5 text-sm font-medium transition-colors md:inline-block ${
+                isRosterActive
+                  ? "bg-[#171a21] text-[#f3f4f6]"
+                  : "text-[#9aa3b2] hover:bg-[#111318] hover:text-[#f3f4f6]"
+              }`}
+            >
+              Roster
+            </Link>
             {user?.isStaff ? (
               <Link
                 href="/staff"
@@ -87,6 +136,11 @@ export function Navbar({ factionName, user }: NavbarProps) {
               >
                 <ShieldCheck className="h-3.5 w-3.5 text-[#d99a2b]" aria-hidden="true" />
                 <span>Staff</span>
+                {pendingStaffCount > 0 ? (
+                  <span className="rounded-full bg-[#d99a2b] px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-[#0a0b0e]">
+                    {pendingStaffCount > 99 ? "99+" : pendingStaffCount}
+                  </span>
+                ) : null}
               </Link>
             ) : null}
           </nav>

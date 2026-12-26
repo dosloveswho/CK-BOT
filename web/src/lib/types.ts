@@ -31,7 +31,9 @@ export type BotJobType =
   | "CK_SYNC"
   | "OPEN_INTERVIEW"
   | "ROLE_REQUEST_NOTIFY"
-  | "ROLE_CHANGE_SYNC";
+  | "ROLE_CHANGE_SYNC"
+  | "DIRECT_ROLE_SYNC"
+  | "DIRECT_CK_SYNC";
 
 export type RoleRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type RoleRequestStatusFilter = "ALL" | RoleRequestStatus;
@@ -193,6 +195,10 @@ export interface ApplicationMeResponse {
   agreementVersion: string;
   isGuildMember: boolean;
   hasFactionRole?: boolean;
+  recruitmentOpen?: boolean;
+  recruitmentClosedMessage?: string | null;
+  blockedReason?: string | null;
+  cooldownUntil?: string | null;
 }
 
 export interface ApplicationDraftResponse {
@@ -289,6 +295,83 @@ export interface RolesMeResponse {
   allowlistedRoles: GuildRoleCacheRow[];
   activeRequest: RoleRequestRow | null;
   pastRequests: RoleRequestRow[];
+  approvedDossier?: {
+    applicationId: string;
+    characterName: string | null;
+    approvedAt: string | null;
+    agreementVersion: string | null;
+    agreementTimestamp: string | null;
+  } | null;
+  rankHistory?: StaffActionRow[];
+}
+
+export interface GuildMemberCacheRow {
+  user_id: string;
+  username: string;
+  global_name: string | null;
+  nickname: string | null;
+  avatar: string | null;
+  highest_role_id: string | null;
+  highest_role_name: string | null;
+  role_ids: string[];
+  joined_at: string | null;
+  updated_at: string;
+}
+
+export interface RosterMemberItem extends GuildMemberCacheRow {
+  avatarUrl: string;
+  applicationId: string | null;
+  characterName: string | null;
+  latestJob: BotJobRow | null;
+}
+
+export interface PortalSettingsRow {
+  id: number;
+  recruitment_open: boolean;
+  recruitment_closed_message: string;
+  reject_cooldown_days: number;
+  ck_cooldown_days: number;
+  public_roster_enabled: boolean;
+  banner_url: string | null;
+  tagline: string | null;
+  faq_text: string | null;
+  rules_version: string;
+  rules_body: string;
+  updated_by: string | null;
+  updated_by_username: string | null;
+  updated_at: string;
+}
+
+export interface BlacklistRow {
+  id: string;
+  user_id: string | null;
+  character_name: string | null;
+  reason: string;
+  expires_at: string | null;
+  added_by: string;
+  added_by_username: string;
+  created_at: string;
+}
+
+export interface StaffMetricsResponse {
+  pendingApplications: number;
+  pendingRoleRequests: number;
+  approvedCount: number;
+  rejectedCount: number;
+  ckCount: number;
+  promotionsCount: number;
+  avgReviewHours: number | null;
+  membersByRole: Array<{ roleId: string; name: string; color: number; count: number }>;
+  topReviewers: Array<{ staffId: string; username: string; count: number }>;
+}
+
+export interface RulesMeResponse {
+  rulesVersion: string;
+  rulesBody: string;
+  updatedAt: string | null;
+  acknowledged: boolean;
+  acknowledgedAt: string | null;
+  acknowledgedCount: number;
 }
 
 export interface StaffRoleRequestListItem extends RoleRequestRow {

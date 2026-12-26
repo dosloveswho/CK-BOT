@@ -180,6 +180,10 @@ export function ApplyPortalClient({
   const [refreshing, setRefreshing] = useState(false);
 
   const [isGuildMember, setIsGuildMember] = useState(initialUser?.isGuildMember ?? false);
+  const [recruitmentOpen, setRecruitmentOpen] = useState(true);
+  const [recruitmentClosedMessage, setRecruitmentClosedMessage] = useState<string | null>(null);
+  const [blockedReason, setBlockedReason] = useState<string | null>(null);
+  const [cooldownUntil, setCooldownUntil] = useState<string | null>(null);
   const [activeApplication, setActiveApplication] = useState<ApplicantApplicationView | null>(null);
   const [pastApplications, setPastApplications] = useState<ApplicantApplicationView[]>([]);
   const [agreementVersion, setAgreementVersion] = useState(initialAgreementVersion);
@@ -234,6 +238,10 @@ export function ApplyPortalClient({
         setPastApplications(data.pastApplications);
         setAgreementVersion(data.agreementVersion);
         setIsGuildMember(data.isGuildMember);
+        setRecruitmentOpen(data.recruitmentOpen ?? true);
+        setRecruitmentClosedMessage(data.recruitmentClosedMessage ?? null);
+        setBlockedReason(data.blockedReason ?? null);
+        setCooldownUntil(data.cooldownUntil ?? null);
 
         if (
           (options?.hydrateDraft ?? true) &&
@@ -638,6 +646,45 @@ export function ApplyPortalClient({
         </section>
       ) : activeApplication ? (
         <ActiveApplicationTracker application={activeApplication} />
+      ) : blockedReason ? (
+        <section className="dossier-card border-[#d94f56]/40 bg-[#111318] p-8">
+          <div className="flex items-start gap-4">
+            <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-[#e6787d]" />
+            <div>
+              <h2 className="text-lg font-semibold text-[#f3f4f6]">Unable to Apply</h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#9aa3b2]">
+                Your account is currently blocked from submitting an application: {blockedReason}
+              </p>
+            </div>
+          </div>
+        </section>
+      ) : !recruitmentOpen ? (
+        <section className="dossier-card border-[#d99a2b]/35 bg-[#111318] p-8">
+          <div className="flex items-start gap-4">
+            <Clock className="mt-0.5 h-6 w-6 shrink-0 text-[#e7b455]" />
+            <div>
+              <h2 className="text-lg font-semibold text-[#f3f4f6]">Recruitment is Currently Closed</h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#9aa3b2]">
+                {recruitmentClosedMessage ||
+                  "Applications are temporarily paused. Please check back later."}
+              </p>
+            </div>
+          </div>
+        </section>
+      ) : cooldownUntil ? (
+        <section className="dossier-card border-[#d99a2b]/35 bg-[#111318] p-8">
+          <div className="flex items-start gap-4">
+            <Clock className="mt-0.5 h-6 w-6 shrink-0 text-[#e7b455]" />
+            <div>
+              <h2 className="text-lg font-semibold text-[#f3f4f6]">Reapply Cooldown Active</h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#9aa3b2]">
+                You can submit a new application{" "}
+                <TimestampText iso={cooldownUntil} mode="relative" /> (
+                <TimestampText iso={cooldownUntil} mode="datetime" />).
+              </p>
+            </div>
+          </div>
+        </section>
       ) : (
         <form onSubmit={handleSubmit} noValidate className="space-y-6">
           {/* Draft Status Strip */}

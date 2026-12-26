@@ -43,6 +43,10 @@ export function formatJobTypeLabel(jobType: BotJobType): string {
       return "Role Request Alert";
     case "ROLE_CHANGE_SYNC":
       return "Role Sync";
+    case "DIRECT_ROLE_SYNC":
+      return "Direct Rank Sync";
+    case "DIRECT_CK_SYNC":
+      return "Direct CK Sync";
     default:
       return String(jobType);
   }

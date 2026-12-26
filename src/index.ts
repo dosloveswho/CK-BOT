@@ -5,6 +5,13 @@ import { startBotJobWorker, stopBotJobWorker } from "./handlers/botJobWorker";
 import { routeInteraction } from "./handlers/interactionRouter";
 import { clearStartupSweepTimers, verifyOpenTicketsOnStartup } from "./handlers/restoreTickets";
 import { handleGuildRoleDelete, handleGuildRoleUpdate, syncGuildRolesCache } from "./handlers/roleCacheSync";
+import {
+  handleMemberCacheRemove,
+  handleMemberCacheUpdate,
+  startRosterSyncSchedule,
+  stopRosterSyncSchedule,
+  syncGuildMembersCache,
+} from "./handlers/memberRosterSync";
 import { clearAllPendingCloseTimers } from "./interactions/closeTicket";
 import { buildLogEmbed, COLORS, formatDiscordTimestamp } from "./utils/embeds";
 import { logError, logInfo, logWarn, postToLogChannel } from "./utils/logger";
@@ -33,6 +40,7 @@ async function shutdown(signal: string, exitCode = 0): Promise<void> {
 
   clearAllPendingCloseTimers();
   clearStartupSweepTimers();
+  stopRosterSyncSchedule();
   stopBotJobWorker();
 
   try {
@@ -62,6 +70,8 @@ client.once(Events.ClientReady, async (readyClient) => {
   });
   if (primaryGuild) {
     await syncGuildRolesCache(primaryGuild);
+    await syncGuildMembersCache(primaryGuild);
+    startRosterSyncSchedule(primaryGuild);
   }
 
   startBotJobWorker(readyClient);
@@ -115,7 +125,16 @@ client.on(Events.ChannelDelete, async (channel) => {
   }
 });
 
+client.on(Events.GuildMemberAdd, (member) => {
+  void handleMemberCacheUpdate(member);
+});
+
+client.on(Events.GuildMemberUpdate, (_oldMember, newMember) => {
+  void handleMemberCacheUpdate(newMember);
+});
+
 client.on(Events.GuildMemberRemove, async (member) => {
+  void handleMemberCacheRemove(member);
   try {
     if (member.guild.id !== config.DISCORD_GUILD_ID) return;
 

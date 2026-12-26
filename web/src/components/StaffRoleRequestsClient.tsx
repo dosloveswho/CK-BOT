@@ -23,6 +23,7 @@ import type {
 import { BotSyncBadge } from "./BotSyncBadge";
 import { ConfirmReasonModal } from "./ConfirmReasonModal";
 import { DiscordMark } from "./DiscordMark";
+import { StaffTabs } from "./StaffTabs";
 import { StatusBadge } from "./StatusBadge";
 import { TimestampText } from "./TimestampText";
 
@@ -240,17 +241,7 @@ export function StaffRoleRequestsClient({ initialUser }: StaffRoleRequestsClient
           <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
             Staff Role Requests
           </h1>
-          <div className="mt-3 inline-flex items-center gap-1 rounded-lg border border-[#232732] bg-[#111318] p-1">
-            <Link
-              href="/staff"
-              className="rounded-md px-3 py-1 text-xs font-medium text-[#9aa3b2] transition-colors hover:text-[#f3f4f6]"
-            >
-              Applications
-            </Link>
-            <span className="rounded-md bg-[#1c2029] px-3 py-1 text-xs font-medium text-[#f3f4f6]">
-              Role Requests
-            </span>
-          </div>
+          <StaffTabs active="roles" />
         </div>
 
         <button

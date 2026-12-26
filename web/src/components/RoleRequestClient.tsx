@@ -12,7 +12,7 @@ import {
   Shield,
   Sparkles,
 } from "lucide-react";
-import { roleColorToHex } from "@/lib/formatting";
+import { formatAgreementVersion, formatStaffActionLabel, roleColorToHex } from "@/lib/formatting";
 import type { ApiErrorResponse, RolesMeResponse, SessionUser } from "@/lib/types";
 import { DiscordMark } from "./DiscordMark";
 import { StatusBadge } from "./StatusBadge";
@@ -225,28 +225,55 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
         </button>
       </header>
 
-      {/* Current Roles */}
-      <section className="dossier-card p-5">
-        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#697282]">
-          Your Current Faction Role(s)
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {data && data.currentRoles.length > 0 ? (
-            data.currentRoles.map((role) => (
-              <span
-                key={role.role_id}
-                className="inline-flex items-center gap-2 rounded-full border border-[#343b4a] bg-[#171a21] px-3 py-1 text-xs font-medium text-[#f3f4f6]"
-              >
-                <span
-                  className="h-2.5 w-2.5 rounded-full ring-1 ring-white/15"
-                  style={{ backgroundColor: roleColorToHex(role.color) }}
-                />
-                <span>{role.name}</span>
-              </span>
-            ))
-          ) : (
-            <span className="text-xs text-[#9aa3b2]">No faction rank role currently assigned.</span>
-          )}
+      {/* Current Roles & My Dossier */}
+      <section className="dossier-card space-y-4 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#697282]">
+              Your Current Faction Role(s)
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {data && data.currentRoles.length > 0 ? (
+                data.currentRoles.map((role) => (
+                  <span
+                    key={role.role_id}
+                    className="inline-flex items-center gap-2 rounded-full border border-[#343b4a] bg-[#171a21] px-3 py-1 text-xs font-medium text-[#f3f4f6]"
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full ring-1 ring-white/15"
+                      style={{ backgroundColor: roleColorToHex(role.color) }}
+                    />
+                    <span>{role.name}</span>
+                  </span>
+                ))
+              ) : (
+                <span className="text-xs text-[#9aa3b2]">No faction rank role currently assigned.</span>
+              )}
+            </div>
+          </div>
+
+          {data?.approvedDossier ? (
+            <div className="rounded-lg border border-[#232732] bg-[#171a21] px-4 py-3 text-xs">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-[#697282]">My Dossier</p>
+              <p className="mt-1 font-semibold text-[#f3f4f6]">
+                {data.approvedDossier.characterName || user.username}
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] text-[#9aa3b2]">
+                {data.approvedDossier.approvedAt ? (
+                  <>
+                    Member since <TimestampText iso={data.approvedDossier.approvedAt} mode="datetime" />
+                  </>
+                ) : (
+                  "Approved Member"
+                )}
+              </p>
+              {data.approvedDossier.agreementVersion ? (
+                <p className="mt-0.5 font-mono text-[10px] text-[#697282]">
+                  CK Agreement {formatAgreementVersion(data.approvedDossier.agreementVersion)} signed
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </section>
 
@@ -398,6 +425,44 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
           </button>
         </form>
       )}
+
+      {/* Rank History */}
+      {data?.rankHistory && data.rankHistory.length > 0 ? (
+        <section className="dossier-card p-6">
+          <h2 className="mb-4 border-b border-[#232732] pb-3 text-base font-semibold text-[#f3f4f6]">
+            Rank History
+          </h2>
+          <ol className="space-y-2.5">
+            {data.rankHistory.map((item) => {
+              const roleName =
+                typeof item.metadata?.role_name === "string" ? item.metadata.role_name : null;
+              return (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-[#232732] bg-[#171a21]/60 px-4 py-2.5 text-xs"
+                >
+                  <div>
+                    <span className="font-semibold text-[#f3f4f6]">
+                      {formatStaffActionLabel(item.action)}
+                    </span>
+                    {roleName ? (
+                      <span className="ml-2 font-mono text-[#e7b455]">{roleName}</span>
+                    ) : null}
+                    {item.reason ? (
+                      <p className="mt-0.5 text-[#9aa3b2]">{item.reason}</p>
+                    ) : null}
+                  </div>
+                  <TimestampText
+                    iso={item.created_at}
+                    mode="datetime"
+                    className="font-mono text-[11px] text-[#697282]"
+                  />
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      ) : null}
 
       {/* Past Requests */}
       {data && data.pastRequests.length > 0 ? (

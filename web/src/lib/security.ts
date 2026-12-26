@@ -64,7 +64,9 @@ export function jsonError(err: unknown, fallbackMessage = "An unexpected error o
 
   // Log only safe error metadata on unexpected failures; never leak secrets/stacks to clients.
   const name = err instanceof Error ? err.name : typeof err;
-  console.error(`[api] unexpected error (${name})`);
+  const safeCode =
+    err instanceof Error && /^[A-Z0-9_:-]{2,80}$/.test(err.message) ? err.message : null;
+  console.error(safeCode ? `[api] unexpected error (${name}: ${safeCode})` : `[api] unexpected error (${name})`);
   return NextResponse.json(
     {
       error: fallbackMessage,

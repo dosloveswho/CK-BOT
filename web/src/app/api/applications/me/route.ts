@@ -11,6 +11,7 @@ import {
 } from "@/lib/auth";
 import { getEnv } from "@/lib/env";
 import { jsonError, jsonOk } from "@/lib/security";
+import { getPortalSettings } from "@/lib/settings";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type {
   ApplicationDraftRow,
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
     const supabase = getSupabaseAdmin();
     const nowIso = new Date().toISOString();
 
-    const [appsRes, draftRes] = await Promise.all([
+    const [appsRes, draftRes, settings, blacklistRes] = await Promise.all([
       supabase
         .from("applications")
         .select(APPLICANT_APPLICATION_COLUMNS)
@@ -51,6 +52,12 @@ export async function GET(request: Request) {
         .eq("user_id", session.userId)
         .gt("expires_at", nowIso)
         .maybeSingle(),
+      getPortalSettings(),
+      supabase
+        .from("blacklist")
+        .select("reason,expires_at")
+        .eq("user_id", session.userId)
+        .limit(5),
     ]);
 
     if (appsRes.error) {
@@ -66,6 +73,29 @@ export async function GET(request: Request) {
     const pastApplications = views.filter((app) => app.id !== activeApplication?.id);
     const draft = (draftRes.data as ApplicationDraftRow | null) ?? null;
 
+    const nowMs = Date.now();
+    const activeBlacklist = ((blacklistRes.data ?? []) as Array<{ reason: string; expires_at: string | null }>).find(
+      (b) => !b.expires_at || Date.parse(b.expires_at) > nowMs,
+    );
+
+    let cooldownUntil: string | null = null;
+    if (!activeApplication) {
+      const latestRejected = views.find((a) => a.status === "REJECTED" && a.reviewed_at);
+      const latestCk = views.find((a) => a.status === "CK" && a.ck_at);
+      const candidates: number[] = [];
+      if (latestRejected?.reviewed_at && settings.reject_cooldown_days > 0) {
+        const until = Date.parse(latestRejected.reviewed_at) + settings.reject_cooldown_days * 86_400_000;
+        if (until > nowMs) candidates.push(until);
+      }
+      if (latestCk?.ck_at && settings.ck_cooldown_days > 0) {
+        const until = Date.parse(latestCk.ck_at) + settings.ck_cooldown_days * 86_400_000;
+        if (until > nowMs) candidates.push(until);
+      }
+      if (candidates.length > 0) {
+        cooldownUntil = new Date(Math.max(...candidates)).toISOString();
+      }
+    }
+
     const response = jsonOk<ApplicationMeResponse>({
       activeApplication,
       pastApplications,
@@ -73,6 +103,10 @@ export async function GET(request: Request) {
       agreementVersion: env.AGREEMENT_VERSION,
       isGuildMember: session.isGuildMember,
       hasFactionRole: Boolean(session.hasFactionRole),
+      recruitmentOpen: settings.recruitment_open,
+      recruitmentClosedMessage: settings.recruitment_closed_message,
+      blockedReason: activeBlacklist?.reason ?? null,
+      cooldownUntil,
     });
     return applyRefreshedSessionCookie(response, session, refreshed);
   } catch (err) {

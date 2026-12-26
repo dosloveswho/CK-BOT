@@ -149,7 +149,9 @@ export type BotJobType =
   | "CK_SYNC"
   | "OPEN_INTERVIEW"
   | "ROLE_REQUEST_NOTIFY"
-  | "ROLE_CHANGE_SYNC";
+  | "ROLE_CHANGE_SYNC"
+  | "DIRECT_ROLE_SYNC"
+  | "DIRECT_CK_SYNC";
 export type BotJobStatus = "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
 export type RoleRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
 

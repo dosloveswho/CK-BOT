@@ -1,6 +1,7 @@
 import { toApplicantApplicationView } from "@/lib/applications";
 import { applyRefreshedSessionCookie, requireGuildMember } from "@/lib/auth";
 import { getEnv } from "@/lib/env";
+import { getPortalSettings } from "@/lib/settings";
 import {
   assertSameOrigin,
   enforceRateLimit,
@@ -33,6 +34,58 @@ export async function POST(request: Request) {
     const input = await parseJsonBody(request, submitApplicationSchema, 32_768);
     const env = getEnv();
     const supabase = getSupabaseAdmin();
+    const settings = await getPortalSettings();
+
+    if (!settings.recruitment_open) {
+      throw new HttpError(403, "RECRUITMENT_CLOSED", settings.recruitment_closed_message);
+    }
+
+    const nowMs = Date.now();
+    const [userBlacklistRes, charBlacklistRes, recentDecisionRes] = await Promise.all([
+      supabase.from("blacklist").select("reason,expires_at").eq("user_id", session.userId).limit(5),
+      supabase
+        .from("blacklist")
+        .select("reason,expires_at,character_name")
+        .ilike("character_name", input.characterName.trim())
+        .limit(5),
+      supabase
+        .from("applications")
+        .select("status,reviewed_at,ck_at")
+        .eq("user_id", session.userId)
+        .in("status", ["REJECTED", "CK"])
+        .is("deleted_at", null)
+        .order("updated_at", { ascending: false })
+        .limit(10),
+    ]);
+
+    const activeUserBlock = ((userBlacklistRes.data ?? []) as Array<{ reason: string; expires_at: string | null }>).find(
+      (b) => !b.expires_at || Date.parse(b.expires_at) > nowMs,
+    );
+    if (activeUserBlock) {
+      throw new HttpError(403, "BLACKLISTED", `Your account is currently blocked from applying: ${activeUserBlock.reason}`);
+    }
+
+    const activeCharBlock = ((charBlacklistRes.data ?? []) as Array<{ reason: string; expires_at: string | null }>).find(
+      (b) => !b.expires_at || Date.parse(b.expires_at) > nowMs,
+    );
+    if (activeCharBlock) {
+      throw new HttpError(403, "CHARACTER_BLACKLISTED", `That character name is blacklisted: ${activeCharBlock.reason}`);
+    }
+
+    for (const row of (recentDecisionRes.data ?? []) as Array<{ status: string; reviewed_at: string | null; ck_at: string | null }>) {
+      if (row.status === "REJECTED" && row.reviewed_at && settings.reject_cooldown_days > 0) {
+        const until = Date.parse(row.reviewed_at) + settings.reject_cooldown_days * 86_400_000;
+        if (until > nowMs) {
+          throw new HttpError(403, "REAPPLY_COOLDOWN", `You are on reapply cooldown until ${new Date(until).toLocaleDateString("en-US")}.`);
+        }
+      }
+      if (row.status === "CK" && row.ck_at && settings.ck_cooldown_days > 0) {
+        const until = Date.parse(row.ck_at) + settings.ck_cooldown_days * 86_400_000;
+        if (until > nowMs) {
+          throw new HttpError(403, "REAPPLY_COOLDOWN", `You are on CK reapply cooldown until ${new Date(until).toLocaleDateString("en-US")}.`);
+        }
+      }
+    }
 
     const { data, error } = await supabase.rpc("submit_web_application", {
       p_user_id: session.userId,
