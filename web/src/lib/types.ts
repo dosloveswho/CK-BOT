@@ -129,6 +129,10 @@ export interface ApplicationDraftRow {
   character_age: number | null;
   ooc_age: number | null;
   faction_experience: string;
+  application_reason?: string | null;
+  recruiter?: string | null;
+  server_experience?: string | null;
+  character_suitability?: string | null;
   expires_at: string;
   created_at: string;
   updated_at: string;
@@ -226,6 +230,10 @@ export interface DraftApplicationInput {
   characterAge?: number | string | null;
   oocAge?: number | string | null;
   factionExperience?: string | null;
+  applicationReason?: string | null;
+  recruiter?: string | null;
+  serverExperience?: string | null;
+  characterSuitability?: string | null;
 }
 
 export interface SubmitApplicationResponse {
@@ -413,6 +421,9 @@ export interface StaffRoleRequestsListResponse {
   items: StaffRoleRequestListItem[];
   counts: StaffRoleRequestCounts;
   allowlistedRoles: GuildRoleCacheRow[];
+  total?: number;
+  page?: number;
+  totalPages?: number;
 }
 
 export interface ApiErrorResponse {

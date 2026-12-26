@@ -80,7 +80,7 @@ export async function GET(
         .order("name", { ascending: true }),
       supabase
         .from("applications")
-        .select("*")
+        .select("id,user_id,username,character_name,status,submitted_at,reviewed_at,created_at,assigned_role_id,ck_at,rejection_reason,ck_reason")
         .eq("user_id", application.user_id)
         .neq("id", id)
         .order("created_at", { ascending: false })
@@ -125,7 +125,7 @@ export async function GET(
       staffNotes: (notesRes.data ?? []) as StaffNoteRow[],
       allowlistedRoles,
       applicantHistoryCount: historyCountRes.count ?? 1,
-      otherApplications: (otherAppsRes.data ?? []) as ApplicationRow[],
+      otherApplications: (otherAppsRes.data ?? []) as unknown as ApplicationRow[],
     });
     return applyRefreshedSessionCookie(response, session, refreshed);
   } catch (err) {

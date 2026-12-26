@@ -1,5 +1,8 @@
+import { unstable_cache } from "next/cache";
 import { getSupabaseAdmin } from "./supabase";
 import type { PortalSettingsRow } from "./types";
+
+export const PORTAL_SETTINGS_CACHE_TAG = "portal-settings";
 
 export const DEFAULT_PORTAL_SETTINGS: PortalSettingsRow = {
   id: 1,
@@ -20,25 +23,58 @@ export const DEFAULT_PORTAL_SETTINGS: PortalSettingsRow = {
   updated_at: new Date(0).toISOString(),
 };
 
-/** Loads singleton portal_settings row, returning safe defaults if table isn't migrated yet. */
+function normalizePortalSettingsRow(data: unknown): PortalSettingsRow {
+  if (!data || typeof data !== "object") return DEFAULT_PORTAL_SETTINGS;
+  const row = data as PortalSettingsRow;
+  return {
+    ...DEFAULT_PORTAL_SETTINGS,
+    ...row,
+    divisions_json: Array.isArray(row.divisions_json) ? row.divisions_json : [],
+  };
+}
+
+async function fetchPortalSettingsDirect(): Promise<PortalSettingsRow> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("portal_settings")
+    .select("*")
+    .eq("id", 1)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`PORTAL_SETTINGS_FETCH_FAILED:${error.code ?? "unknown"}`);
+  }
+  return normalizePortalSettingsRow(data);
+}
+
+const getCachedPortalSettings = unstable_cache(
+  fetchPortalSettingsDirect,
+  ["portal-settings-v1"],
+  {
+    revalidate: 60,
+    tags: [PORTAL_SETTINGS_CACHE_TAG],
+  },
+);
+
+/**
+ * Loads singleton portal_settings row with a 60s tagged Next.js cache.
+ * Falls back safely to a direct query outside Next cache context, and returns
+ * safe defaults if the table isn't migrated yet or a transient DB error occurs.
+ * Transient errors are thrown inside unstable_cache so they never poison the cache.
+ */
 export async function getPortalSettings(): Promise<PortalSettingsRow> {
   try {
-    const supabase = getSupabaseAdmin();
-    const { data, error } = await supabase
-      .from("portal_settings")
-      .select("*")
-      .eq("id", 1)
-      .maybeSingle();
-
-    if (error || !data) return DEFAULT_PORTAL_SETTINGS;
-    const row = data as PortalSettingsRow;
-    return {
-      ...DEFAULT_PORTAL_SETTINGS,
-      ...row,
-      divisions_json: Array.isArray(row.divisions_json) ? row.divisions_json : [],
-    };
-  } catch {
-    return DEFAULT_PORTAL_SETTINGS;
+    return await getCachedPortalSettings();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "";
+    if (message.startsWith("PORTAL_SETTINGS_FETCH_FAILED:")) {
+      return DEFAULT_PORTAL_SETTINGS;
+    }
+    try {
+      return await fetchPortalSettingsDirect();
+    } catch {
+      return DEFAULT_PORTAL_SETTINGS;
+    }
   }
 }
 

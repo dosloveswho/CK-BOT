@@ -186,10 +186,15 @@ export function evaluateFactionRole(roles: string[]): boolean {
   return tracked.some((roleId) => roleSet.has(roleId));
 }
 
-export function buildDiscordAvatarUrl(userId: string, avatarHash: string | null): string {
+export function buildDiscordAvatarUrl(
+  userId: string,
+  avatarHash: string | null,
+  size: 64 | 128 | 256 = 128,
+): string {
+  const safeSize = size === 64 || size === 256 ? size : 128;
   if (avatarHash && /^[a-zA-Z0-9_]+$/.test(avatarHash)) {
     const ext = avatarHash.startsWith("a_") ? "gif" : "png";
-    return `https://cdn.discordapp.com/avatars/${userId}/${avatarHash}.${ext}?size=128`;
+    return `https://cdn.discordapp.com/avatars/${userId}/${avatarHash}.${ext}?size=${safeSize}`;
   }
   try {
     const defaultIndex = Number((BigInt(userId) >> 22n) % 6n);

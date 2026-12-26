@@ -6,6 +6,18 @@ import type { GuildRoleCacheRow, StaffMetricsResponse } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
+interface DashboardStatsRpc {
+  pending_applications?: number;
+  pending_role_requests?: number;
+  approved_count?: number;
+  rejected_count?: number;
+  ck_count?: number;
+  promotions_count?: number;
+  avg_review_hours?: number | null;
+  top_reviewers?: Array<{ staffId: string; username: string; count: number }>;
+  members_by_role?: Array<{ roleId: string; name: string; color: number; count: number }>;
+}
+
 export async function GET(request: Request) {
   try {
     const { session, refreshed } = await requireStaff(request, { forceRefreshRoles: false });
@@ -13,6 +25,44 @@ export async function GET(request: Request) {
     const allowlistSet = new Set(env.APPROVED_ROLE_IDS);
     const supabase = getSupabaseAdmin();
 
+    // Try consolidated Migration 006 RPC first alongside minimal role metadata for allowlist filtering.
+    const [rpcRes, roleFlagsRes] = await Promise.all([
+      supabase.rpc("get_staff_dashboard_stats"),
+      supabase.from("guild_roles_cache").select("role_id,allowlisted"),
+    ]);
+
+    if (!rpcRes.error && rpcRes.data && typeof rpcRes.data === "object") {
+      const stats = rpcRes.data as DashboardStatsRpc;
+      const roleAllowlistedMap = new Map<string, boolean>();
+      for (const r of (roleFlagsRes.data ?? []) as Array<{ role_id: string; allowlisted: boolean }>) {
+        roleAllowlistedMap.set(r.role_id, r.allowlisted);
+      }
+
+      const membersByRole = (Array.isArray(stats.members_by_role) ? stats.members_by_role : []).filter((r) => {
+        const isAllowlisted = roleAllowlistedMap.get(r.roleId) ?? false;
+        return !isAllowlisted ? true : allowlistSet.size === 0 ? true : allowlistSet.has(r.roleId);
+      });
+
+      const payload: StaffMetricsResponse = {
+        pendingApplications: Number(stats.pending_applications ?? 0),
+        pendingRoleRequests: Number(stats.pending_role_requests ?? 0),
+        approvedCount: Number(stats.approved_count ?? 0),
+        rejectedCount: Number(stats.rejected_count ?? 0),
+        ckCount: Number(stats.ck_count ?? 0),
+        promotionsCount: Number(stats.promotions_count ?? 0),
+        avgReviewHours:
+          typeof stats.avg_review_hours === "number" && Number.isFinite(stats.avg_review_hours)
+            ? stats.avg_review_hours
+            : null,
+        membersByRole,
+        topReviewers: Array.isArray(stats.top_reviewers) ? stats.top_reviewers : [],
+      };
+
+      const response = jsonOk(payload);
+      return applyRefreshedSessionCookie(response, session, refreshed);
+    }
+
+    // Fallback before Migration 006 installs get_staff_dashboard_stats().
     const [
       pendingAppsRes,
       pendingReqsRes,
@@ -44,11 +94,10 @@ export async function GET(request: Request) {
         .in("action", ["APPROVED", "REJECTED", "CK", "PROMOTED", "ROLE_REQUEST_APPROVED", "ROLE_REQUEST_REJECTED"])
         .order("created_at", { ascending: false })
         .limit(500),
-      supabase.from("guild_roles_cache").select("*").order("position", { ascending: false }),
+      supabase.from("guild_roles_cache").select("role_id,name,color,position,allowlisted").order("position", { ascending: false }),
       supabase.from("guild_members_cache").select("highest_role_id"),
     ]);
 
-    // Compute average review hours from recent reviewed applications.
     let avgReviewHours: number | null = null;
     if (reviewTimesRes.data && reviewTimesRes.data.length > 0) {
       let totalMs = 0;
@@ -66,7 +115,6 @@ export async function GET(request: Request) {
       }
     }
 
-    // Count members per allowlisted role.
     const countByRoleId = new Map<string, number>();
     for (const m of (membersRes.data ?? []) as Array<{ highest_role_id: string | null }>) {
       if (m.highest_role_id) {
@@ -83,7 +131,6 @@ export async function GET(request: Request) {
         count: countByRoleId.get(r.role_id) ?? 0,
       }));
 
-    // Top reviewing staff.
     const reviewerCounts = new Map<string, { staffId: string; username: string; count: number }>();
     for (const a of (actionsRes.data ?? []) as Array<{ staff_id: string; staff_username: string | null }>) {
       if (!a.staff_id || a.staff_id.startsWith("system")) continue;

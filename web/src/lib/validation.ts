@@ -205,6 +205,50 @@ export const draftApplicationSchema = z.object({
     .transform((val) =>
       val ? normalizeInput(val, { allowNewlines: true }).slice(0, APPLICATION_FIELD_LIMITS.factionExperience.max) : "",
     ),
+  applicationReason: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((val) =>
+      val === undefined
+        ? undefined
+        : val
+          ? normalizeInput(val, { allowNewlines: true }).slice(0, APPLICATION_FIELD_LIMITS.applicationReason.max)
+          : null,
+    ),
+  recruiter: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((val) =>
+      val === undefined
+        ? undefined
+        : val
+          ? normalizeInput(val, { allowNewlines: false }).slice(0, APPLICATION_FIELD_LIMITS.recruiter.max)
+          : null,
+    ),
+  serverExperience: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((val) =>
+      val === undefined
+        ? undefined
+        : val
+          ? normalizeInput(val, { allowNewlines: false }).slice(0, APPLICATION_FIELD_LIMITS.serverExperience.max)
+          : null,
+    ),
+  characterSuitability: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((val) =>
+      val === undefined
+        ? undefined
+        : val
+          ? normalizeInput(val, { allowNewlines: true }).slice(0, APPLICATION_FIELD_LIMITS.characterSuitability.max)
+          : null,
+    ),
 });
 
 export const approveApplicationSchema = z.object({

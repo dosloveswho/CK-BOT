@@ -13,7 +13,7 @@ import type { SessionUser } from "./types";
 
 export const SESSION_COOKIE_NAME = "fp_session";
 export const OAUTH_STATE_COOKIE_NAME = "fp_oauth_state";
-export const ROLE_CACHE_TTL_MS = 60_000;
+export const ROLE_CACHE_TTL_MS = 180_000; // 3 minutes for read-only routes; mutations always pass forceRefreshRoles: true
 const SESSION_MAX_TTL_SEC = 24 * 60 * 60; // 24 hours
 const OAUTH_STATE_TTL_SEC = 10 * 60; // 10 minutes
 

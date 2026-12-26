@@ -61,7 +61,9 @@ export async function GET() {
         return a.displayName.localeCompare(b.displayName);
       });
 
-    return jsonOk({ enabled: true, members, roles, divisions: publicDivisions });
+    const response = jsonOk({ enabled: true, members, roles, divisions: publicDivisions });
+    response.headers.set("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
+    return response;
   } catch (err) {
     return jsonError(err, "Failed to load public roster.");
   }

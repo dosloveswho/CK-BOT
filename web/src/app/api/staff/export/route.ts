@@ -25,6 +25,7 @@ export async function GET(request: Request) {
       throw new Error(`CSV_EXPORT_FAILED:${error.code ?? "unknown"}`);
     }
 
+    const rows = (data ?? []) as Array<Partial<ApplicationRow>>;
     const headers = [
       "id",
       "user_id",
@@ -47,7 +48,7 @@ export async function GET(request: Request) {
     ];
 
     const lines = [headers.join(",")];
-    for (const row of (data ?? []) as Array<Partial<ApplicationRow>>) {
+    for (const row of rows) {
       lines.push(
         headers
           .map((key) => csvEscapeCell((row as Record<string, unknown>)[key]))
@@ -62,6 +63,7 @@ export async function GET(request: Request) {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="faction-applications-${dateStamp}.csv"`,
         "Cache-Control": "no-store",
+        ...(rows.length >= 2000 ? { "X-Truncated": "true" } : {}),
       },
     });
     return applyRefreshedSessionCookie(response, session, refreshed);

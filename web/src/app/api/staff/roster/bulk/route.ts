@@ -31,8 +31,31 @@ const bulkEntrySchema = z.object({
 const bulkRequestSchema = z.object({
   mode: z.enum(["preview", "apply"]),
   sendDms: z.boolean().optional().default(false),
-  entries: z.array(bulkEntrySchema).min(1, "Provide at least 1 entry.").max(MAX_BULK_ENTRIES, `Max ${MAX_BULK_ENTRIES} entries per batch.`),
+  entries: z
+    .array(bulkEntrySchema)
+    .min(1, "Provide at least 1 entry.")
+    .max(MAX_BULK_ENTRIES, `Max ${MAX_BULK_ENTRIES} entries per batch.`),
 });
+
+async function fetchAllMembersPaged(): Promise<GuildMemberCacheRow[]> {
+  const supabase = getSupabaseAdmin();
+  const allMembers: GuildMemberCacheRow[] = [];
+  const PAGE_SIZE = 1000;
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const pageRes = await supabase
+      .from("guild_members_cache")
+      .select("user_id,username,global_name,nickname,highest_role_id,highest_role_name,division")
+      .order("user_id", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (pageRes.error) {
+      throw new Error(`BULK_MEMBERS_FETCH_FAILED:${pageRes.error.code ?? "unknown"}`);
+    }
+    const batch = (pageRes.data ?? []) as GuildMemberCacheRow[];
+    allMembers.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+  }
+  return allMembers;
+}
 
 export async function POST(request: Request) {
   try {
@@ -55,24 +78,13 @@ export async function POST(request: Request) {
     const protectedSet = new Set([...env.APPROVED_ROLE_IDS, ...env.DISPLAY_ONLY_ROLE_IDS]);
     const supabase = getSupabaseAdmin();
 
-    const allMembers: GuildMemberCacheRow[] = [];
-    const PAGE_SIZE = 1000;
-    for (let from = 0; ; from += PAGE_SIZE) {
-      const pageRes = await supabase
-        .from("guild_members_cache")
-        .select("*")
-        .order("user_id", { ascending: true })
-        .range(from, from + PAGE_SIZE - 1);
-      if (pageRes.error) {
-        throw new Error(`BULK_MEMBERS_FETCH_FAILED:${pageRes.error.code ?? "unknown"}`);
-      }
-      const batch = (pageRes.data ?? []) as GuildMemberCacheRow[];
-      allMembers.push(...batch);
-      if (batch.length < PAGE_SIZE) break;
-    }
-
-    const [rolesRes, appsRes] = await Promise.all([
-      supabase.from("guild_roles_cache").select("*").order("position", { ascending: false }),
+    // Parallelize roles & approved apps fetches alongside the paged member scan.
+    const [allMembers, rolesRes, appsRes] = await Promise.all([
+      fetchAllMembersPaged(),
+      supabase
+        .from("guild_roles_cache")
+        .select("role_id,name,color,position,allowlisted")
+        .order("position", { ascending: false }),
       supabase
         .from("applications")
         .select("id,user_id,assigned_role_id,status")
@@ -89,10 +101,7 @@ export async function POST(request: Request) {
     const allowlistedRoles = cachedRoles.filter((r) => r.allowlisted && allowlistSet.has(r.role_id));
     const displayOnlyRoles = cachedRoles.filter((r) => !r.allowlisted || !allowlistSet.has(r.role_id));
 
-    const latestAppByUser = new Map<
-      string,
-      { id: string; assigned_role_id: string | null }
-    >();
+    const latestAppByUser = new Map<string, { id: string; assigned_role_id: string | null }>();
     for (const app of (appsRes.data ?? []) as Array<{
       id: string;
       user_id: string;
@@ -151,7 +160,6 @@ export async function POST(request: Request) {
     const roleUpdateRows = readyRows.filter((r) => r.roleChanged && r.targetRoleId);
     const divisionUpdateRows = readyRows.filter((r) => r.divisionChanged && r.matchedUserId);
 
-    // Queue all ready DIRECT_ROLE_SYNC jobs in one batch insert.
     const roleJobsToInsert = roleUpdateRows.map((row) => ({
       application_id: row.applicationId,
       role_request_id: null,
@@ -173,7 +181,7 @@ export async function POST(request: Request) {
       },
     }));
 
-    // Update guild_members_cache.division and prepare DIVISION_ROLE_SYNC jobs when mapped to non-protected Discord roles.
+    // Group division updates by targetDivision value to avoid N individual round-trips.
     const allDivRoleIds = Array.from(
       new Set(
         configuredDivisions
@@ -183,18 +191,30 @@ export async function POST(request: Request) {
     );
     const divJobsToInsert: Array<Record<string, unknown>> = [];
     if (divisionUpdateRows.length > 0) {
+      const divGroups = new Map<string, { division: string | null; userIds: string[] }>();
+      for (const row of divisionUpdateRows) {
+        const key = row.targetDivision === null ? "__NULL__" : `VAL:${row.targetDivision}`;
+        const existing = divGroups.get(key);
+        if (existing) {
+          existing.userIds.push(row.matchedUserId!);
+        } else {
+          divGroups.set(key, { division: row.targetDivision, userIds: [row.matchedUserId!] });
+        }
+      }
+
       const divResults = await Promise.all(
-        divisionUpdateRows.map((row) =>
+        [...divGroups.values()].map((group) =>
           supabase
             .from("guild_members_cache")
-            .update({ division: row.targetDivision })
-            .eq("user_id", row.matchedUserId!),
+            .update({ division: group.division })
+            .in("user_id", group.userIds),
         ),
       );
       const firstErr = divResults.find((res) => res.error)?.error;
       if (firstErr) {
         throw new Error(`BULK_DIVISION_UPDATE_FAILED:${firstErr.code ?? "unknown"}`);
       }
+
       for (const row of divisionUpdateRows) {
         const safeNewRoleId =
           row.targetDivisionRoleId &&
@@ -231,33 +251,53 @@ export async function POST(request: Request) {
       }
     }
 
-    // Update approved application assigned_role_id & record PROMOTED audit entries (best-effort parallel).
+    // Group approved application assigned_role_id updates by targetRoleId instead of N individual PATCHes.
     const appUpdateRows = roleUpdateRows.filter((r) => r.applicationId && r.targetRoleId);
     if (appUpdateRows.length > 0) {
-      await Promise.all(
-        appUpdateRows.map((r) =>
+      const appGroups = new Map<string, string[]>();
+      for (const r of appUpdateRows) {
+        const list = appGroups.get(r.targetRoleId!);
+        if (list) list.push(r.applicationId!);
+        else appGroups.set(r.targetRoleId!, [r.applicationId!]);
+      }
+
+      const appSideEffectResults = await Promise.all([
+        ...[...appGroups.entries()].map(([roleId, appIds]) =>
           supabase
             .from("applications")
-            .update({ assigned_role_id: r.targetRoleId })
-            .eq("id", r.applicationId!)
+            .update({ assigned_role_id: roleId })
+            .in("id", appIds)
             .eq("status", "APPROVED"),
         ),
-      );
-      await supabase.from("staff_actions").insert(
-        appUpdateRows.map((r) => ({
-          application_id: r.applicationId!,
-          staff_id: session.userId,
-          staff_username: session.username,
-          action: "PROMOTED",
-          reason: r.reason ?? "Bulk JSON sync",
-          metadata: {
-            prev_role_id: r.currentRoleId,
-            new_role_id: r.targetRoleId,
-            role_name: r.targetRoleName,
-            source: "bulk_json",
-          },
-        })),
-      );
+        supabase.from("staff_actions").insert(
+          appUpdateRows.map((r) => ({
+            application_id: r.applicationId!,
+            staff_id: session.userId,
+            staff_username: session.username,
+            action: "PROMOTED",
+            reason: r.reason ?? "Bulk JSON sync",
+            metadata: {
+              prev_role_id: r.currentRoleId,
+              new_role_id: r.targetRoleId,
+              role_name: r.targetRoleName,
+              source: "bulk_json",
+            },
+          })),
+        ),
+      ]);
+
+      const appUpdateResults = appSideEffectResults.slice(0, appGroups.size);
+      const actionsInsertResult = appSideEffectResults[appGroups.size];
+      for (const res of appUpdateResults) {
+        if (res.error) {
+          // eslint-disable-next-line no-console
+          console.error(`BULK_APP_ROLE_UPDATE_FAILED:${res.error.code ?? "unknown"}`);
+        }
+      }
+      if (actionsInsertResult?.error) {
+        // eslint-disable-next-line no-console
+        console.error(`BULK_STAFF_ACTIONS_INSERT_FAILED:${actionsInsertResult.error.code ?? "unknown"}`);
+      }
     }
 
     const response = jsonOk({

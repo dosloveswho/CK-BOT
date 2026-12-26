@@ -5,8 +5,8 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowUpRight,
-  CheckCircle2,
   Clock,
+  ExternalLink,
   Loader2,
   RefreshCw,
   Shield,
@@ -15,8 +15,11 @@ import {
 import { formatAgreementVersion, formatStaffActionLabel, roleColorToHex } from "@/lib/formatting";
 import type { ApiErrorResponse, RolesMeResponse, SessionUser } from "@/lib/types";
 import { DiscordMark } from "./DiscordMark";
+import { InlineAlert } from "./InlineAlert";
+import { SkeletonList } from "./SkeletonList";
 import { StatusBadge } from "./StatusBadge";
 import { TimestampText } from "./TimestampText";
+import { useToast } from "./ToastProvider";
 
 interface RoleRequestClientProps {
   initialUser: SessionUser | null;
@@ -26,7 +29,13 @@ interface RoleRequestClientProps {
 const REASON_MIN = 5;
 const REASON_MAX = 1000;
 
+function getSafeInviteUrl(): string | null {
+  const raw = process.env.NEXT_PUBLIC_DISCORD_INVITE_URL?.trim();
+  return raw && raw.startsWith("https://") ? raw : null;
+}
+
 export function RoleRequestClient({ initialUser, factionName }: RoleRequestClientProps) {
+  const { showToast } = useToast();
   const [user, setUser] = useState<SessionUser | null>(initialUser);
   const [data, setData] = useState<RolesMeResponse | null>(null);
   const [loading, setLoading] = useState(Boolean(initialUser));
@@ -36,7 +45,8 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
+
+  const inviteUrl = getSafeInviteUrl();
 
   const loadData = useCallback(async () => {
     if (!user) return;
@@ -89,7 +99,6 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
 
     setSubmitting(true);
     setSubmitError(null);
-    setSubmitSuccess(null);
 
     try {
       const res = await fetch("/api/roles/request", {
@@ -109,7 +118,9 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
 
       if (!res.ok) {
         const payload = (await res.json().catch(() => null)) as ApiErrorResponse | null;
-        setSubmitError(payload?.error || "Could not submit your role request.");
+        const msg = payload?.error || "Could not submit your role request.";
+        setSubmitError(msg);
+        showToast(msg, "error");
         if (res.status === 409) {
           await loadData();
         }
@@ -118,10 +129,12 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
 
       setReason("");
       setSelectedRoleId("");
-      setSubmitSuccess("Role request submitted! Staff have been notified in Discord.");
+      showToast("Role request submitted! Staff have been notified in Discord.", "success");
       await loadData();
     } catch {
-      setSubmitError("Network error while submitting your request.");
+      const msg = "Network error while submitting your request.";
+      setSubmitError(msg);
+      showToast(msg, "error");
     } finally {
       setSubmitting(false);
     }
@@ -140,7 +153,7 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
         </p>
         <a
           href="/api/auth/login?next=/roles"
-          className="mt-6 inline-flex items-center gap-2.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-5 py-2.5 text-sm font-semibold text-[#0a0b0e] transition-colors hover:bg-white"
+          className="mt-6 inline-flex min-h-[44px] items-center gap-2.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-5 py-2.5 text-sm font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5e7eb]"
         >
           <DiscordMark className="h-4 w-4" />
           <span>Sign in with Discord</span>
@@ -151,9 +164,8 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
 
   if (loading && !data) {
     return (
-      <div className="dossier-card flex items-center justify-center gap-2.5 p-12 text-sm text-[#9aa3b2]">
-        <Loader2 className="h-4 w-4 animate-spin text-[#d99a2b]" />
-        <span>Checking your Discord roles…</span>
+      <div className="dossier-card p-6">
+        <SkeletonList rows={5} />
       </div>
     );
   }
@@ -161,15 +173,15 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
   if (error && !data) {
     return (
       <section className="dossier-card mx-auto max-w-lg p-8 text-center">
-        <AlertCircle className="mx-auto h-8 w-8 text-[#d94f56]" />
+        <AlertCircle className="mx-auto h-8 w-8 text-[#d94f56]" aria-hidden="true" />
         <h1 className="mt-3 text-lg font-semibold text-[#f3f4f6]">Unable to Load Roles</h1>
         <p className="mt-2 text-sm text-[#9aa3b2]">{error}</p>
         <button
           type="button"
           onClick={() => void loadData()}
-          className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#343b4a] bg-[#171a21] px-4 py-2 text-xs font-medium text-[#f3f4f6] hover:bg-[#1e222b]"
+          className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb]"
         >
-          <RefreshCw className="h-3.5 w-3.5" />
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Retry</span>
         </button>
       </section>
@@ -179,31 +191,45 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
   if (data && !data.isGuildMember) {
     return (
       <section className="dossier-card mx-auto max-w-lg p-8 text-center">
-        <AlertTriangle className="mx-auto h-8 w-8 text-[#d99a2b]" />
+        <AlertTriangle className="mx-auto h-8 w-8 text-[#d99a2b]" aria-hidden="true" />
         <h1 className="mt-3 text-lg font-semibold text-[#f3f4f6]">Join the Discord Server First</h1>
         <p className="mt-2 text-sm leading-relaxed text-[#9aa3b2]">
           We couldn&apos;t find your account in the {factionName} Discord server. Join the server and
           refresh your status below.
         </p>
-        <button
-          type="button"
-          onClick={() => void loadData()}
-          className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#343b4a] bg-[#171a21] px-4 py-2 text-xs font-medium text-[#f3f4f6] hover:bg-[#1e222b]"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          <span>Refresh Status</span>
-        </button>
+        <div className="mt-5 flex flex-wrap justify-center gap-3">
+          {inviteUrl ? (
+            <a
+              href={inviteUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb]"
+            >
+              <span>Join Discord</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#343b4a] bg-[#171a21] px-4 py-2 text-xs font-medium text-[#f3f4f6] hover:bg-[#1e222b]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Refresh Status</span>
+          </button>
+        </div>
       </section>
     );
   }
 
   const currentRoleIds = new Set((data?.currentRoles ?? []).map((r) => r.role_id));
+  const cleanedReasonLen = reason.trim().length;
 
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#697282]">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
             {factionName} · Ranks
           </p>
           <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
@@ -218,9 +244,9 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
           type="button"
           onClick={() => void loadData()}
           disabled={loading}
-          className="inline-flex items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-0"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
           <span>Refresh</span>
         </button>
       </header>
@@ -229,7 +255,7 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
       <section className="dossier-card space-y-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#697282]">
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
               Your Current Faction Role(s)
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -254,7 +280,7 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
 
           {data?.approvedDossier ? (
             <div className="rounded-lg border border-[#232732] bg-[#171a21] px-4 py-3 text-xs">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-[#697282]">My Dossier</p>
+              <p className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">My Dossier</p>
               <p className="mt-1 font-semibold text-[#f3f4f6]">
                 {data.approvedDossier.characterName || user.username}
               </p>
@@ -268,7 +294,7 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
                 )}
               </p>
               {data.approvedDossier.agreementVersion ? (
-                <p className="mt-0.5 font-mono text-[10px] text-[#697282]">
+                <p className="mt-0.5 font-mono text-[10px] text-[#858e9e]">
                   CK Agreement {formatAgreementVersion(data.approvedDossier.agreementVersion)} signed
                 </p>
               ) : null}
@@ -277,22 +303,12 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
         </div>
       </section>
 
-      {submitSuccess ? (
-        <div
-          role="status"
-          className="flex items-start gap-2.5 rounded-lg border border-[#34a874]/35 bg-[#34a874]/10 px-4 py-3 text-sm text-[#7fd1aa]"
-        >
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{submitSuccess}</span>
-        </div>
-      ) : null}
-
       {/* Active Pending Request OR Submit Form */}
       {data?.activeRequest ? (
         <section className="dossier-card p-6 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#232732] pb-4">
             <div className="flex items-center gap-2.5">
-              <Clock className="h-4 w-4 text-[#d99a2b]" />
+              <Clock className="h-4 w-4 text-[#d99a2b]" aria-hidden="true" />
               <h2 className="text-base font-semibold text-[#f3f4f6]">Pending Role Request</h2>
             </div>
             <StatusBadge status="PENDING" />
@@ -300,7 +316,7 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <div className="rounded-lg border border-[#232732] bg-[#171a21] p-4">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-[#697282]">From</p>
+              <p className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">From</p>
               <p className="mt-1 text-sm font-medium text-[#f3f4f6]">
                 {data.activeRequest.current_role_name || "No rank role"}
               </p>
@@ -316,7 +332,7 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
           </div>
 
           <div className="mt-4 rounded-lg border border-[#232732] bg-[#171a21] p-4">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-[#697282]">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
               Reason / Proof
             </p>
             <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#f3f4f6]">
@@ -324,7 +340,7 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
             </p>
           </div>
 
-          <p className="mt-4 font-mono text-[11px] text-[#697282]">
+          <p className="mt-4 font-mono text-[11px] text-[#858e9e]">
             Submitted <TimestampText iso={data.activeRequest.created_at} mode="relative" /> · You&apos;ll
             receive a Discord DM once staff review your request.
           </p>
@@ -332,16 +348,16 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
       ) : (
         <form onSubmit={handleSubmit} className="dossier-card space-y-5 p-6 sm:p-7">
           <div className="border-b border-[#232732] pb-3.5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#697282]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#858e9e]">
               New Request
             </p>
             <h2 className="mt-1 text-base font-semibold text-[#f3f4f6]">Choose a Rank Role</h2>
           </div>
 
           {!data || data.allowlistedRoles.length === 0 ? (
-            <div className="rounded-lg border border-[#d99a2b]/35 bg-[#d99a2b]/10 p-4 text-xs text-[#ecc16b]">
+            <InlineAlert variant="warning">
               No roles are currently available for request. Check back once staff sync faction roles.
-            </div>
+            </InlineAlert>
           ) : (
             <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Requested role">
               {data.allowlistedRoles.map((role) => {
@@ -355,11 +371,11 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
                     disabled={isCurrent}
                     aria-checked={selected}
                     onClick={() => setSelectedRoleId(role.role_id)}
-                    className={`flex items-center justify-between gap-2 rounded-lg border px-3.5 py-3 text-left transition-colors ${
+                    className={`flex min-h-[48px] items-center justify-between gap-2 rounded-lg border px-3.5 py-3 text-left transition-colors ${
                       isCurrent
-                        ? "cursor-not-allowed border-[#232732] bg-[#111318] text-[#697282] opacity-65"
+                        ? "cursor-not-allowed border-[#232732] bg-[#111318] text-[#858e9e] opacity-65"
                         : selected
-                          ? "border-[#d99a2b]/60 bg-[#d99a2b]/12 text-[#f3f4f6]"
+                          ? "border-[#f3f4f6]/60 bg-[#f3f4f6]/10 text-[#f3f4f6]"
                           : "border-[#232732] bg-[#171a21] text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6]"
                     }`}
                   >
@@ -382,44 +398,56 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
           )}
 
           <div>
-            <div className="mb-1.5 flex items-center justify-between">
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="role-request-reason" className="text-xs font-medium text-[#f3f4f6]">
-                Reason / Proof
+                Reason / Proof <span className="text-[#858e9e]">(min {REASON_MIN} chars)</span>
               </label>
-              <span className="font-mono text-[11px] text-[#697282]">
-                {reason.trim().length} / {REASON_MAX}
+              <span
+                className={`font-mono text-[11px] tabular-nums ${
+                  cleanedReasonLen > REASON_MAX
+                    ? "text-[#e6787d]"
+                    : cleanedReasonLen > 0 && cleanedReasonLen < REASON_MIN
+                      ? "text-[#e7b455]"
+                      : cleanedReasonLen >= REASON_MIN
+                        ? "text-[#59c191]"
+                        : "text-[#858e9e]"
+                }`}
+              >
+                {cleanedReasonLen} / {REASON_MAX}
+                {cleanedReasonLen > 0 && cleanedReasonLen < REASON_MIN ? ` (min ${REASON_MIN})` : ""}
               </span>
             </div>
             <textarea
               id="role-request-reason"
               rows={4}
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value);
+                if (submitError) setSubmitError(null);
+              }}
               maxLength={REASON_MAX}
               placeholder="Explain why you're requesting this rank/role (e.g., voucher name, completed scenes, promotion approval, or restoring an existing rank)."
-              className="dossier-input resize-y"
+              className="dossier-input resize-y text-base sm:text-sm"
             />
           </div>
 
-          {submitError ? (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-lg border border-[#d94f56]/35 bg-[#d94f56]/10 px-3 py-2.5 text-xs text-[#e6787d]"
-            >
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>{submitError}</span>
-            </div>
-          ) : null}
+          {submitError ? <InlineAlert variant="error">{submitError}</InlineAlert> : null}
 
           <button
             type="submit"
-            disabled={submitting || !selectedRoleId || !data || data.allowlistedRoles.length === 0}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#d99a2b] bg-[#d99a2b] px-5 py-2.5 text-sm font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5a83c] disabled:cursor-not-allowed disabled:opacity-45"
+            disabled={
+              submitting ||
+              !selectedRoleId ||
+              cleanedReasonLen < REASON_MIN ||
+              !data ||
+              data.allowlistedRoles.length === 0
+            }
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-5 py-2.5 text-sm font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5e7eb] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {submitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <Sparkles className="h-4 w-4" />
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
             )}
             <span>Submit Role Request</span>
           </button>
@@ -448,14 +476,12 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
                     {roleName ? (
                       <span className="ml-2 font-mono text-[#e7b455]">{roleName}</span>
                     ) : null}
-                    {item.reason ? (
-                      <p className="mt-0.5 text-[#9aa3b2]">{item.reason}</p>
-                    ) : null}
+                    {item.reason ? <p className="mt-0.5 text-[#9aa3b2]">{item.reason}</p> : null}
                   </div>
                   <TimestampText
                     iso={item.created_at}
                     mode="datetime"
-                    className="font-mono text-[11px] text-[#697282]"
+                    className="font-mono text-[11px] text-[#858e9e]"
                   />
                 </li>
               );
@@ -491,9 +517,9 @@ export function RoleRequestClient({ initialUser, factionName }: RoleRequestClien
                     </p>
                   ) : null}
                 </div>
-                <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-[#697282]">
+                <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-[#858e9e]">
                   <TimestampText iso={req.reviewed_at || req.created_at} mode="datetime" />
-                  <ArrowUpRight className="h-3 w-3 opacity-50" />
+                  <ArrowUpRight className="h-3 w-3 opacity-50" aria-hidden="true" />
                 </span>
               </div>
             ))}

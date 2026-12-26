@@ -6,7 +6,10 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  ExternalLink,
   FileText,
   History,
   Loader2,
@@ -37,8 +40,11 @@ import {
   submitApplicationSchema,
 } from "@/lib/validation";
 import { DiscordMark } from "./DiscordMark";
+import { InlineAlert } from "./InlineAlert";
+import { SkeletonList } from "./SkeletonList";
 import { StatusBadge } from "./StatusBadge";
 import { TimestampText } from "./TimestampText";
+import { useToast } from "./ToastProvider";
 
 interface ApplyPortalClientProps {
   initialUser: SessionUser | null;
@@ -62,6 +68,10 @@ interface FormState {
 type FieldErrorMap = Partial<Record<keyof FormState, string>>;
 
 interface LocalDraftPayload {
+  characterName?: string;
+  characterAge?: string;
+  oocAge?: string;
+  factionExperience?: string;
   applicationReason?: string;
   recruiter?: string;
   serverExperience?: string;
@@ -94,6 +104,11 @@ const FIELD_DOM_IDS: Record<keyof FormState, string> = {
   agreementAccepted: "field-agreement-accepted",
 };
 
+function getSafeInviteUrl(): string | null {
+  const raw = process.env.NEXT_PUBLIC_DISCORD_INVITE_URL?.trim();
+  return raw && raw.startsWith("https://") ? raw : null;
+}
+
 function localDraftKey(userId: string): string {
   return `fp_draft_v1:${userId}`;
 }
@@ -106,9 +121,16 @@ function readLocalDraft(userId: string): LocalDraftPayload {
     if (typeof parsed !== "object" || parsed === null) return {};
     const record = parsed as Record<string, unknown>;
     return {
-      applicationReason: typeof record.applicationReason === "string" ? record.applicationReason : "",
+      characterName: typeof record.characterName === "string" ? record.characterName : "",
+      characterAge: typeof record.characterAge === "string" ? record.characterAge : "",
+      oocAge: typeof record.oocAge === "string" ? record.oocAge : "",
+      factionExperience:
+        typeof record.factionExperience === "string" ? record.factionExperience : "",
+      applicationReason:
+        typeof record.applicationReason === "string" ? record.applicationReason : "",
       recruiter: typeof record.recruiter === "string" ? record.recruiter : "",
-      serverExperience: typeof record.serverExperience === "string" ? record.serverExperience : "",
+      serverExperience:
+        typeof record.serverExperience === "string" ? record.serverExperience : "",
       characterSuitability:
         typeof record.characterSuitability === "string" ? record.characterSuitability : "",
     };
@@ -155,12 +177,12 @@ function LengthCounter({
     <span
       className={`font-mono text-[11px] tabular-nums ${
         tooLong
-          ? "text-[#d94f56]"
+          ? "text-[#e6787d]"
           : len > 0 && !meetsMin
-            ? "text-[#d99a2b]"
+            ? "text-[#e7b455]"
             : meetsMin
               ? "text-[#59c191]"
-              : "text-[#697282]"
+              : "text-[#858e9e]"
       }`}
     >
       {len} / {max}
@@ -174,6 +196,7 @@ export function ApplyPortalClient({
   factionName,
   initialAgreementVersion,
 }: ApplyPortalClientProps) {
+  const { showToast } = useToast();
   const [user, setUser] = useState<SessionUser | null>(initialUser);
   const [loading, setLoading] = useState(Boolean(initialUser));
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -191,25 +214,39 @@ export function ApplyPortalClient({
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState<FieldErrorMap>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [clearingDraft, setClearingDraft] = useState(false);
+  const [confirmClearDraft, setConfirmClearDraft] = useState(false);
+  const [expandedPastIds, setExpandedPastIds] = useState<Record<string, boolean>>({});
 
   const [draftState, setDraftState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
 
   const hydratedForUserRef = useRef<string | null>(null);
   const lastSavedDbSnapshotRef = useRef<string>("");
-  const userEditedDbRef = useRef(false);
+  const userEditedRef = useRef(false);
+
+  const inviteUrl = getSafeInviteUrl();
+
+  const buildDraftPayload = useCallback(
+    (state: FormState): DraftApplicationInput => ({
+      characterName: state.characterName,
+      characterAge: state.characterAge,
+      oocAge: state.oocAge,
+      factionExperience: state.factionExperience,
+      applicationReason: state.applicationReason,
+      recruiter: state.recruiter,
+      serverExperience: state.serverExperience,
+      characterSuitability: state.characterSuitability,
+    }),
+    [],
+  );
 
   const fetchPortalState = useCallback(
-    async (options?: { silent?: boolean; hydrateDraft?: boolean }) => {
+    async (options?: { silent?: boolean; hydrateDraft?: boolean; notify?: boolean }) => {
       if (!user) return;
-      if (options?.silent) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
+      if (options?.silent) setRefreshing(true);
+      else setLoading(true);
       setLoadError(null);
 
       try {
@@ -249,39 +286,38 @@ export function ApplyPortalClient({
           hydratedForUserRef.current !== user.userId
         ) {
           const localDraft = readLocalDraft(user.userId);
+          // Prefer server draft values when present; fall back gracefully to localStorage for older 4-field backends.
+          const serverDraft = data.draft;
           const nextForm: FormState = {
-            characterName: data.draft?.character_name ?? "",
+            characterName: serverDraft?.character_name || localDraft.characterName || "",
             characterAge:
-              data.draft?.character_age !== null && data.draft?.character_age !== undefined
-                ? String(data.draft.character_age)
-                : "",
+              serverDraft?.character_age !== null && serverDraft?.character_age !== undefined
+                ? String(serverDraft.character_age)
+                : (localDraft.characterAge ?? ""),
             oocAge:
-              data.draft?.ooc_age !== null && data.draft?.ooc_age !== undefined
-                ? String(data.draft.ooc_age)
-                : "",
-            factionExperience: data.draft?.faction_experience ?? "",
-            applicationReason: localDraft.applicationReason ?? "",
-            recruiter: localDraft.recruiter ?? "",
-            serverExperience: localDraft.serverExperience ?? "",
-            characterSuitability: localDraft.characterSuitability ?? "",
+              serverDraft?.ooc_age !== null && serverDraft?.ooc_age !== undefined
+                ? String(serverDraft.ooc_age)
+                : (localDraft.oocAge ?? ""),
+            factionExperience: serverDraft?.faction_experience || localDraft.factionExperience || "",
+            applicationReason: serverDraft?.application_reason || localDraft.applicationReason || "",
+            recruiter: serverDraft?.recruiter || localDraft.recruiter || "",
+            serverExperience: serverDraft?.server_experience || localDraft.serverExperience || "",
+            characterSuitability:
+              serverDraft?.character_suitability || localDraft.characterSuitability || "",
             signature: "",
             agreementAccepted: false,
           };
           setForm(nextForm);
-          lastSavedDbSnapshotRef.current = JSON.stringify({
-            characterName: nextForm.characterName,
-            characterAge: nextForm.characterAge,
-            oocAge: nextForm.oocAge,
-            factionExperience: nextForm.factionExperience,
-          });
-          userEditedDbRef.current = false;
+          lastSavedDbSnapshotRef.current = JSON.stringify(buildDraftPayload(nextForm));
+          userEditedRef.current = false;
           hydratedForUserRef.current = user.userId;
 
-          if (data.draft?.updated_at) {
+          if (serverDraft?.updated_at) {
             setDraftState("saved");
-            setDraftSavedAt(data.draft.updated_at);
+            setDraftSavedAt(serverDraft.updated_at);
           }
         }
+        if (options?.notify) showToast("Application status refreshed.", "info");
       } catch {
         setLoadError("Network error while loading your dossier. Please try again.");
       } finally {
@@ -289,7 +325,7 @@ export function ApplyPortalClient({
         setRefreshing(false);
       }
     },
-    [user],
+    [user, buildDraftPayload, showToast],
   );
 
   useEffect(() => {
@@ -298,40 +334,68 @@ export function ApplyPortalClient({
     }
   }, [user, fetchPortalState]);
 
-  // Save the 4 non-DB text fields to localStorage whenever they change.
-  useEffect(() => {
-    if (!user || activeApplication || !isGuildMember) return;
-    if (hydratedForUserRef.current !== user.userId) return;
-    writeLocalDraft(user.userId, {
-      applicationReason: form.applicationReason,
-      recruiter: form.recruiter,
-      serverExperience: form.serverExperience,
-      characterSuitability: form.characterSuitability,
-    });
+  const currentDraftSnapshot = useMemo(
+    () => JSON.stringify(buildDraftPayload(form)),
+    [form, buildDraftPayload],
+  );
+
+  const isDirtyUnsaved = useMemo(() => {
+    if (!user || activeApplication || !isGuildMember || !recruitmentOpen || blockedReason || cooldownUntil) {
+      return false;
+    }
+    if (hydratedForUserRef.current !== user.userId) return false;
+    if (!userEditedRef.current) return false;
+    return draftState === "saving" || draftState === "error" || currentDraftSnapshot !== lastSavedDbSnapshotRef.current;
   }, [
     user,
     activeApplication,
     isGuildMember,
-    form.applicationReason,
-    form.recruiter,
-    form.serverExperience,
-    form.characterSuitability,
+    recruitmentOpen,
+    blockedReason,
+    cooldownUntil,
+    draftState,
+    currentDraftSnapshot,
   ]);
 
-  // Debounced auto-save for the 4 DB-backed draft columns.
+  // Warn before closing tab if changes haven't finished syncing.
+  useEffect(() => {
+    if (!isDirtyUnsaved) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirtyUnsaved]);
+
+  // Debounced localStorage backup (~300ms) for all 8 fields.
+  useEffect(() => {
+    if (!user || activeApplication || !isGuildMember) return;
+    if (hydratedForUserRef.current !== user.userId) return;
+    if (!userEditedRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      writeLocalDraft(user.userId, {
+        characterName: form.characterName,
+        characterAge: form.characterAge,
+        oocAge: form.oocAge,
+        factionExperience: form.factionExperience,
+        applicationReason: form.applicationReason,
+        recruiter: form.recruiter,
+        serverExperience: form.serverExperience,
+        characterSuitability: form.characterSuitability,
+      });
+    }, 300);
+
+    return () => window.clearTimeout(timer);
+  }, [user, activeApplication, isGuildMember, form]);
+
+  // Debounced auto-save for all 8 fields to Supabase (/api/applications/draft).
   useEffect(() => {
     if (!user || activeApplication || !isGuildMember || submitting || clearingDraft) return;
     if (hydratedForUserRef.current !== user.userId) return;
-    if (!userEditedDbRef.current) return;
-
-    const dbPayload: DraftApplicationInput = {
-      characterName: form.characterName,
-      characterAge: form.characterAge,
-      oocAge: form.oocAge,
-      factionExperience: form.factionExperience,
-    };
-    const snapshot = JSON.stringify(dbPayload);
-    if (snapshot === lastSavedDbSnapshotRef.current) return;
+    if (!userEditedRef.current) return;
+    if (currentDraftSnapshot === lastSavedDbSnapshotRef.current) return;
 
     const timer = window.setTimeout(async () => {
       setDraftState("saving");
@@ -340,14 +404,14 @@ export function ApplyPortalClient({
           method: "PUT",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: snapshot,
+          body: currentDraftSnapshot,
         });
         if (!res.ok) {
           setDraftState("error");
           return;
         }
         const payload = (await res.json()) as { draft?: { updated_at?: string } | null };
-        lastSavedDbSnapshotRef.current = snapshot;
+        lastSavedDbSnapshotRef.current = currentDraftSnapshot;
         setDraftState("saved");
         setDraftSavedAt(payload.draft?.updated_at ?? new Date().toISOString());
       } catch {
@@ -362,20 +426,12 @@ export function ApplyPortalClient({
     isGuildMember,
     submitting,
     clearingDraft,
-    form.characterName,
-    form.characterAge,
-    form.oocAge,
-    form.factionExperience,
+    currentDraftSnapshot,
   ]);
 
   const updateField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
-    if (
-      key === "characterName" ||
-      key === "characterAge" ||
-      key === "oocAge" ||
-      key === "factionExperience"
-    ) {
-      userEditedDbRef.current = true;
+    if (key !== "signature" && key !== "agreementAccepted") {
+      userEditedRef.current = true;
     }
     setForm((prev) => ({ ...prev, [key]: value }));
     if (fieldErrors[key]) {
@@ -403,11 +459,35 @@ export function ApplyPortalClient({
     return { state: "mismatch" as const, expected: cleanedName };
   }, [form.characterName, form.signature]);
 
+  // Section completion progress for the compact sticky bar.
+  const sectionProgress = useMemo(() => {
+    const charAge = Number(form.characterAge);
+    const oocAge = Number(form.oocAge);
+    const sec1Done =
+      normalizeInput(form.characterName, { allowNewlines: false }).length >=
+        APPLICATION_FIELD_LIMITS.characterName.min &&
+      /^\d+$/.test(form.characterAge.trim()) &&
+      charAge >= APPLICATION_FIELD_LIMITS.characterAge.min &&
+      charAge <= APPLICATION_FIELD_LIMITS.characterAge.max &&
+      /^\d+$/.test(form.oocAge.trim()) &&
+      oocAge >= APPLICATION_FIELD_LIMITS.oocAge.min &&
+      oocAge <= APPLICATION_FIELD_LIMITS.oocAge.max;
+
+    const sec2Done =
+      normalizeInput(form.factionExperience).length >= APPLICATION_FIELD_LIMITS.factionExperience.min &&
+      normalizeInput(form.applicationReason).length >= APPLICATION_FIELD_LIMITS.applicationReason.min &&
+      normalizeInput(form.recruiter, { allowNewlines: false }).length >= APPLICATION_FIELD_LIMITS.recruiter.min &&
+      normalizeInput(form.serverExperience, { allowNewlines: false }).length >= APPLICATION_FIELD_LIMITS.serverExperience.min &&
+      normalizeInput(form.characterSuitability).length >= APPLICATION_FIELD_LIMITS.characterSuitability.min;
+
+    const sec3Done = form.agreementAccepted && signatureCheck.state === "match";
+    return { sec1Done, sec2Done, sec3Done };
+  }, [form, signatureCheck.state]);
+
   const handleClearDraft = async () => {
     if (!user || clearingDraft || submitting) return;
     setClearingDraft(true);
     setSubmitError(null);
-    setStatusNotice(null);
     try {
       const res = await fetch("/api/applications/draft", {
         method: "DELETE",
@@ -415,24 +495,20 @@ export function ApplyPortalClient({
       });
       if (!res.ok) {
         const payload = (await res.json().catch(() => null)) as ApiErrorResponse | null;
-        setSubmitError(payload?.error || "Could not clear saved draft.");
+        showToast(payload?.error || "Could not clear saved draft.", "error");
         return;
       }
       removeLocalDraft(user.userId);
-      userEditedDbRef.current = false;
-      lastSavedDbSnapshotRef.current = JSON.stringify({
-        characterName: "",
-        characterAge: "",
-        oocAge: "",
-        factionExperience: "",
-      });
+      userEditedRef.current = false;
+      lastSavedDbSnapshotRef.current = JSON.stringify(buildDraftPayload(EMPTY_FORM));
       setForm(EMPTY_FORM);
       setFieldErrors({});
       setDraftState("idle");
       setDraftSavedAt(null);
-      setStatusNotice("Draft cleared.");
+      setConfirmClearDraft(false);
+      showToast("Draft cleared.", "info");
     } catch {
-      setSubmitError("Network error while clearing draft.");
+      showToast("Network error while clearing draft.", "error");
     } finally {
       setClearingDraft(false);
     }
@@ -443,7 +519,6 @@ export function ApplyPortalClient({
     if (!user || submitting) return;
 
     setSubmitError(null);
-    setStatusNotice(null);
 
     const parsed = submitApplicationSchema.safeParse({
       characterName: form.characterName,
@@ -474,6 +549,7 @@ export function ApplyPortalClient({
         el?.focus({ preventScroll: true });
       }
       setSubmitError("Please fix the highlighted fields before submitting your dossier.");
+      showToast("Fix highlighted fields before submitting.", "error");
       return;
     }
 
@@ -493,7 +569,7 @@ export function ApplyPortalClient({
       }
 
       if (res.status === 409) {
-        setStatusNotice("You already have an active pending application. Showing its live status.");
+        showToast("You already have an active pending application.", "info");
         await fetchPortalState({ silent: true, hydrateDraft: false });
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
@@ -504,22 +580,26 @@ export function ApplyPortalClient({
         if (res.status === 403 && payload?.code === "NOT_GUILD_MEMBER") {
           setIsGuildMember(false);
         }
-        setSubmitError(payload?.error || "Submission failed. Please check your answers and try again.");
+        const msg = payload?.error || "Submission failed. Please check your answers and try again.";
+        setSubmitError(msg);
+        showToast(msg, "error");
         return;
       }
 
       const data = (await res.json()) as SubmitApplicationResponse;
       removeLocalDraft(user.userId);
-      userEditedDbRef.current = false;
+      userEditedRef.current = false;
       lastSavedDbSnapshotRef.current = "";
       setForm(EMPTY_FORM);
       setDraftState("idle");
       setDraftSavedAt(null);
       setActiveApplication(data.application);
-      setStatusNotice("Application submitted successfully. Our staff team has been notified.");
+      showToast("Application submitted! Staff have been notified.", "success");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
-      setSubmitError("Network error while submitting your application. Please try again.");
+      const msg = "Network error while submitting your application. Please try again.";
+      setSubmitError(msg);
+      showToast(msg, "error");
     } finally {
       setSubmitting(false);
     }
@@ -536,18 +616,18 @@ export function ApplyPortalClient({
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-[#9aa3b2]">
           Authenticate with Discord to access the {factionName} recruitment dossier, save your
-          draft automatically, and track your application status.
+          draft automatically across devices, and track your application status.
         </p>
         <div className="mt-7">
           <a
             href="/api/auth/login?next=/apply"
-            className="inline-flex items-center justify-center gap-2.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-5 py-2.5 text-sm font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5e7eb]"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-5 py-2.5 text-sm font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5e7eb]"
           >
             <DiscordMark className="h-4 w-4" />
             <span>Sign in with Discord</span>
           </a>
         </div>
-        <p className="mt-4 font-mono text-[11px] text-[#697282]">
+        <p className="mt-4 font-mono text-[11px] text-[#858e9e]">
           READS IDENTITY &amp; SERVER MEMBERSHIP ONLY
         </p>
       </section>
@@ -556,9 +636,8 @@ export function ApplyPortalClient({
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <div className="dossier-card h-28 animate-pulse bg-[#111318]/80" />
-        <div className="dossier-card h-96 animate-pulse bg-[#111318]/80" />
+      <div className="dossier-card p-6">
+        <SkeletonList rows={6} />
       </div>
     );
   }
@@ -574,7 +653,7 @@ export function ApplyPortalClient({
         <button
           type="button"
           onClick={() => void fetchPortalState({ hydrateDraft: true })}
-          className="mt-6 inline-flex items-center gap-2 rounded-lg border border-[#343b4a] bg-[#171a21] px-4 py-2 text-sm font-medium text-[#f3f4f6] transition-colors hover:bg-[#1e222b]"
+          className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-4 py-2 text-sm font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5e7eb]"
         >
           <RefreshCw className="h-4 w-4" />
           <span>Retry</span>
@@ -587,7 +666,7 @@ export function ApplyPortalClient({
     <div className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#697282]">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
             Applicant Portal · Agreement {formatAgreementVersion(agreementVersion)}
           </p>
           <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
@@ -596,27 +675,17 @@ export function ApplyPortalClient({
         </div>
         <button
           type="button"
-          onClick={() => void fetchPortalState({ silent: true, hydrateDraft: false })}
+          onClick={() => void fetchPortalState({ silent: true, hydrateDraft: false, notify: true })}
           disabled={refreshing}
-          className="inline-flex items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-0"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
           <span>Refresh Status</span>
         </button>
       </header>
 
-      {statusNotice ? (
-        <div
-          role="status"
-          className="flex items-center gap-2.5 rounded-xl border border-[#34a874]/30 bg-[#34a874]/10 px-4 py-3 text-sm text-[#7fd1aa]"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{statusNotice}</span>
-        </div>
-      ) : null}
-
       {!isGuildMember ? (
-        <section className="dossier-card border-[#d99a2b]/35 bg-[#111318] p-8">
+        <section className="dossier-card border-[#d99a2b]/35 bg-[#111318] p-6 sm:p-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#d99a2b]/35 bg-[#d99a2b]/10 text-[#e7b455]">
               <AlertTriangle className="h-5 w-5" aria-hidden="true" />
@@ -631,11 +700,22 @@ export function ApplyPortalClient({
                 server before submitting an application, then refresh your membership status.
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-3">
+                {inviteUrl ? (
+                  <a
+                    href={inviteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-4 py-2 text-sm font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb]"
+                  >
+                    <span>Join Discord</span>
+                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => void fetchPortalState({ silent: true, hydrateDraft: true })}
                   disabled={refreshing}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#343b4a] bg-[#171a21] px-4 py-2 text-sm font-medium text-[#f3f4f6] transition-colors hover:bg-[#1e222b] disabled:opacity-50"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#343b4a] bg-[#171a21] px-4 py-2 text-sm font-medium text-[#f3f4f6] transition-colors hover:bg-[#1e222b] disabled:opacity-50"
                 >
                   <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
                   <span>Refresh Status</span>
@@ -649,7 +729,7 @@ export function ApplyPortalClient({
       ) : blockedReason ? (
         <section className="dossier-card border-[#d94f56]/40 bg-[#111318] p-8">
           <div className="flex items-start gap-4">
-            <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-[#e6787d]" />
+            <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-[#e6787d]" aria-hidden="true" />
             <div>
               <h2 className="text-lg font-semibold text-[#f3f4f6]">Unable to Apply</h2>
               <p className="mt-1.5 text-sm leading-relaxed text-[#9aa3b2]">
@@ -661,7 +741,7 @@ export function ApplyPortalClient({
       ) : !recruitmentOpen ? (
         <section className="dossier-card border-[#d99a2b]/35 bg-[#111318] p-8">
           <div className="flex items-start gap-4">
-            <Clock className="mt-0.5 h-6 w-6 shrink-0 text-[#e7b455]" />
+            <Clock className="mt-0.5 h-6 w-6 shrink-0 text-[#e7b455]" aria-hidden="true" />
             <div>
               <h2 className="text-lg font-semibold text-[#f3f4f6]">Recruitment is Currently Closed</h2>
               <p className="mt-1.5 text-sm leading-relaxed text-[#9aa3b2]">
@@ -674,7 +754,7 @@ export function ApplyPortalClient({
       ) : cooldownUntil ? (
         <section className="dossier-card border-[#d99a2b]/35 bg-[#111318] p-8">
           <div className="flex items-start gap-4">
-            <Clock className="mt-0.5 h-6 w-6 shrink-0 text-[#e7b455]" />
+            <Clock className="mt-0.5 h-6 w-6 shrink-0 text-[#e7b455]" aria-hidden="true" />
             <div>
               <h2 className="text-lg font-semibold text-[#f3f4f6]">Reapply Cooldown Active</h2>
               <p className="mt-1.5 text-sm leading-relaxed text-[#9aa3b2]">
@@ -687,59 +767,99 @@ export function ApplyPortalClient({
         </section>
       ) : (
         <form onSubmit={handleSubmit} noValidate className="space-y-6">
-          {/* Draft Status Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#232732] bg-[#111318] px-4 py-3">
-            <div className="flex items-center gap-2 text-xs text-[#9aa3b2]">
-              {draftState === "saving" ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d99a2b]" />
-                  <span>Saving draft…</span>
-                </>
-              ) : draftState === "saved" ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-[#59c191]" />
-                  <span>
-                    Draft saved
-                    {draftSavedAt ? (
-                      <span className="text-[#697282]">
-                        {" "}
-                        · <TimestampText iso={draftSavedAt} mode="relative" />
-                      </span>
-                    ) : null}
-                  </span>
-                </>
-              ) : draftState === "error" ? (
-                <>
-                  <AlertCircle className="h-3.5 w-3.5 text-[#d94f56]" />
-                  <span className="text-[#e6787d]">Could not sync draft to server</span>
-                </>
-              ) : (
-                <>
-                  <Clock className="h-3.5 w-3.5 text-[#697282]" />
-                  <span>Progress auto-saves as you type (core fields sync to your account).</span>
-                </>
-              )}
+          {/* Sticky Section Progress + Draft Status Strip */}
+          <div className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#232732] bg-[#111318]/95 px-4 py-2.5 backdrop-blur-md">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+              {(
+                [
+                  { href: "#sec-identity", label: "01 Identity", done: sectionProgress.sec1Done },
+                  { href: "#sec-questionnaire", label: "02 Form", done: sectionProgress.sec2Done },
+                  { href: "#sec-agreement", label: "03 Sign", done: sectionProgress.sec3Done },
+                ] as const
+              ).map((step) => (
+                <a
+                  key={step.href}
+                  href={step.href}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 transition-colors ${
+                    step.done
+                      ? "border-[#34a874]/40 bg-[#34a874]/12 text-[#7fd1aa]"
+                      : "border-[#232732] bg-[#171a21] text-[#858e9e] hover:text-[#f3f4f6]"
+                  }`}
+                >
+                  {step.done ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
+                  <span>{step.label}</span>
+                </a>
+              ))}
             </div>
 
-            <button
-              type="button"
-              onClick={handleClearDraft}
-              disabled={clearingDraft || submitting}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#232732] bg-[#171a21] px-3 py-1.5 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#d94f56]/40 hover:text-[#e6787d] disabled:opacity-50"
-            >
-              {clearingDraft ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1.5 text-xs text-[#9aa3b2]">
+                {draftState === "saving" ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d99a2b]" />
+                    <span>Saving…</span>
+                  </>
+                ) : draftState === "saved" ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-[#59c191]" />
+                    <span>
+                      Draft synced
+                      {draftSavedAt ? (
+                        <span className="hidden text-[#858e9e] sm:inline">
+                          {" "}
+                          · <TimestampText iso={draftSavedAt} mode="relative" />
+                        </span>
+                      ) : null}
+                    </span>
+                  </>
+                ) : draftState === "error" ? (
+                  <>
+                    <AlertCircle className="h-3.5 w-3.5 text-[#e6787d]" />
+                    <span className="text-[#e6787d]">Saved locally</span>
+                  </>
+                ) : (
+                  <span className="hidden text-[#858e9e] sm:inline">Auto-saves all fields</span>
+                )}
+              </div>
+
+              {confirmClearDraft ? (
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#b43b40]/50 bg-[#b43b40]/15 px-2.5 py-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => void handleClearDraft()}
+                    disabled={clearingDraft}
+                    className="font-semibold text-[#f3f4f6] hover:underline disabled:opacity-50"
+                  >
+                    {clearingDraft ? "Clearing…" : "Confirm Clear"}
+                  </button>
+                  <span className="text-[#858e9e]">·</span>
+                  <button
+                    type="button"
+                    disabled={clearingDraft}
+                    onClick={() => setConfirmClearDraft(false)}
+                    className="text-[#9aa3b2] hover:text-[#f3f4f6]"
+                  >
+                    Cancel
+                  </button>
+                </div>
               ) : (
-                <Trash2 className="h-3.5 w-3.5" />
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearDraft(true)}
+                  disabled={clearingDraft || submitting}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#232732] bg-[#171a21] px-2.5 py-1 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#d94f56]/40 hover:text-[#e6787d] disabled:opacity-50 sm:min-h-0"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Clear Draft</span>
+                </button>
               )}
-              <span>Clear Draft</span>
-            </button>
+            </div>
           </div>
 
           {/* Section 1: Character Identity */}
-          <section className="dossier-card p-6 sm:p-7">
+          <section id="sec-identity" className="dossier-card scroll-mt-32 p-5 sm:p-7">
             <div className="mb-5 border-b border-[#232732] pb-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#697282]">
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#858e9e]">
                 01 / Identity
               </p>
               <h2 className="mt-1 text-lg font-semibold text-[#f3f4f6]">Character &amp; Age</h2>
@@ -752,7 +872,7 @@ export function ApplyPortalClient({
                     htmlFor={FIELD_DOM_IDS.characterName}
                     className="text-xs font-medium text-[#f3f4f6]"
                   >
-                    Character Name <span className="text-[#d94f56]">*</span>
+                    Character Name <span className="text-[#e6787d]">*</span>
                   </label>
                   <LengthCounter
                     value={form.characterName}
@@ -769,7 +889,7 @@ export function ApplyPortalClient({
                   onChange={(e) => updateField("characterName", e.target.value)}
                   disabled={submitting}
                   placeholder="First Last"
-                  className={`dossier-input ${fieldErrors.characterName ? "dossier-input-error" : ""}`}
+                  className={`dossier-input min-h-[44px] sm:min-h-0 ${fieldErrors.characterName ? "dossier-input-error" : ""}`}
                 />
                 {fieldErrors.characterName ? (
                   <p className="mt-1.5 text-xs text-[#e6787d]">{fieldErrors.characterName}</p>
@@ -781,24 +901,26 @@ export function ApplyPortalClient({
                   htmlFor={FIELD_DOM_IDS.characterAge}
                   className="mb-1.5 block text-xs font-medium text-[#f3f4f6]"
                 >
-                  IC Age <span className="text-[#d94f56]">*</span>
+                  IC Age <span className="text-[#e6787d]">*</span>
                 </label>
                 <input
                   id={FIELD_DOM_IDS.characterAge}
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  min={APPLICATION_FIELD_LIMITS.characterAge.min}
-                  max={APPLICATION_FIELD_LIMITS.characterAge.max}
+                  pattern="[0-9]*"
+                  maxLength={3}
                   value={form.characterAge}
-                  onChange={(e) => updateField("characterAge", e.target.value)}
+                  onChange={(e) =>
+                    updateField("characterAge", e.target.value.replace(/[^\d]/g, ""))
+                  }
                   disabled={submitting}
                   placeholder="18–99"
-                  className={`dossier-input font-mono ${fieldErrors.characterAge ? "dossier-input-error" : ""}`}
+                  className={`dossier-input min-h-[44px] font-mono sm:min-h-0 ${fieldErrors.characterAge ? "dossier-input-error" : ""}`}
                 />
                 {fieldErrors.characterAge ? (
                   <p className="mt-1.5 text-xs text-[#e6787d]">{fieldErrors.characterAge}</p>
                 ) : (
-                  <p className="mt-1.5 font-mono text-[11px] text-[#697282]">Range 18–99</p>
+                  <p className="mt-1.5 font-mono text-[11px] text-[#858e9e]">Range 18–99</p>
                 )}
               </div>
 
@@ -807,33 +929,33 @@ export function ApplyPortalClient({
                   htmlFor={FIELD_DOM_IDS.oocAge}
                   className="mb-1.5 block text-xs font-medium text-[#f3f4f6]"
                 >
-                  OOC Age <span className="text-[#d94f56]">*</span>
+                  OOC Age <span className="text-[#e6787d]">*</span>
                 </label>
                 <input
                   id={FIELD_DOM_IDS.oocAge}
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  min={APPLICATION_FIELD_LIMITS.oocAge.min}
-                  max={APPLICATION_FIELD_LIMITS.oocAge.max}
+                  pattern="[0-9]*"
+                  maxLength={3}
                   value={form.oocAge}
-                  onChange={(e) => updateField("oocAge", e.target.value)}
+                  onChange={(e) => updateField("oocAge", e.target.value.replace(/[^\d]/g, ""))}
                   disabled={submitting}
                   placeholder="16–99"
-                  className={`dossier-input font-mono ${fieldErrors.oocAge ? "dossier-input-error" : ""}`}
+                  className={`dossier-input min-h-[44px] font-mono sm:min-h-0 ${fieldErrors.oocAge ? "dossier-input-error" : ""}`}
                 />
                 {fieldErrors.oocAge ? (
                   <p className="mt-1.5 text-xs text-[#e6787d]">{fieldErrors.oocAge}</p>
                 ) : (
-                  <p className="mt-1.5 font-mono text-[11px] text-[#697282]">Range 16–99</p>
+                  <p className="mt-1.5 font-mono text-[11px] text-[#858e9e]">Range 16–99</p>
                 )}
               </div>
             </div>
           </section>
 
           {/* Section 2: Roleplay Questionnaire */}
-          <section className="dossier-card p-6 sm:p-7">
+          <section id="sec-questionnaire" className="dossier-card scroll-mt-32 p-5 sm:p-7">
             <div className="mb-5 border-b border-[#232732] pb-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#697282]">
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#858e9e]">
                 02 / Questionnaire
               </p>
               <h2 className="mt-1 text-lg font-semibold text-[#f3f4f6]">
@@ -848,7 +970,7 @@ export function ApplyPortalClient({
                     htmlFor={FIELD_DOM_IDS.factionExperience}
                     className="text-xs font-medium text-[#f3f4f6]"
                   >
-                    Previous Faction / Gang Experience <span className="text-[#d94f56]">*</span>
+                    Previous Faction / Gang Experience <span className="text-[#e6787d]">*</span>
                   </label>
                   <LengthCounter
                     value={form.factionExperience}
@@ -877,7 +999,7 @@ export function ApplyPortalClient({
                     htmlFor={FIELD_DOM_IDS.applicationReason}
                     className="text-xs font-medium text-[#f3f4f6]"
                   >
-                    Why do you want to join? <span className="text-[#d94f56]">*</span>
+                    Why do you want to join? <span className="text-[#e6787d]">*</span>
                   </label>
                   <LengthCounter
                     value={form.applicationReason}
@@ -907,7 +1029,7 @@ export function ApplyPortalClient({
                       htmlFor={FIELD_DOM_IDS.recruiter}
                       className="text-xs font-medium text-[#f3f4f6]"
                     >
-                      Recruiter / Referrer <span className="text-[#d94f56]">*</span>
+                      Recruiter / Referrer <span className="text-[#e6787d]">*</span>
                     </label>
                     <LengthCounter
                       value={form.recruiter}
@@ -922,7 +1044,7 @@ export function ApplyPortalClient({
                     onChange={(e) => updateField("recruiter", e.target.value)}
                     disabled={submitting}
                     placeholder="Member name, IC contact, or 'None'"
-                    className={`dossier-input ${fieldErrors.recruiter ? "dossier-input-error" : ""}`}
+                    className={`dossier-input min-h-[44px] sm:min-h-0 ${fieldErrors.recruiter ? "dossier-input-error" : ""}`}
                   />
                   {fieldErrors.recruiter ? (
                     <p className="mt-1.5 text-xs text-[#e6787d]">{fieldErrors.recruiter}</p>
@@ -935,7 +1057,7 @@ export function ApplyPortalClient({
                       htmlFor={FIELD_DOM_IDS.serverExperience}
                       className="text-xs font-medium text-[#f3f4f6]"
                     >
-                      Server Experience <span className="text-[#d94f56]">*</span>
+                      Server Experience <span className="text-[#e6787d]">*</span>
                     </label>
                     <LengthCounter
                       value={form.serverExperience}
@@ -950,7 +1072,7 @@ export function ApplyPortalClient({
                     onChange={(e) => updateField("serverExperience", e.target.value)}
                     disabled={submitting}
                     placeholder="How long you have played on this server"
-                    className={`dossier-input ${fieldErrors.serverExperience ? "dossier-input-error" : ""}`}
+                    className={`dossier-input min-h-[44px] sm:min-h-0 ${fieldErrors.serverExperience ? "dossier-input-error" : ""}`}
                   />
                   {fieldErrors.serverExperience ? (
                     <p className="mt-1.5 text-xs text-[#e6787d]">{fieldErrors.serverExperience}</p>
@@ -964,7 +1086,7 @@ export function ApplyPortalClient({
                     htmlFor={FIELD_DOM_IDS.characterSuitability}
                     className="text-xs font-medium text-[#f3f4f6]"
                   >
-                    Character Suitability <span className="text-[#d94f56]">*</span>
+                    Character Suitability <span className="text-[#e6787d]">*</span>
                   </label>
                   <LengthCounter
                     value={form.characterSuitability}
@@ -990,11 +1112,11 @@ export function ApplyPortalClient({
           </section>
 
           {/* Section 3: Full 6-Clause CK Agreement */}
-          <section className="dossier-card overflow-hidden">
-            <div className="border-b border-[#232732] bg-[#14171f] px-6 py-5 sm:px-7">
+          <section id="sec-agreement" className="dossier-card scroll-mt-32 overflow-hidden">
+            <div className="border-b border-[#232732] bg-[#14171f] px-5 py-5 sm:px-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#697282]">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#858e9e]">
                     03 / Legal Binding RP Terms
                   </p>
                   <h2 className="mt-1 text-lg font-semibold text-[#f3f4f6]">
@@ -1009,7 +1131,7 @@ export function ApplyPortalClient({
               <p className="mt-2 text-xs font-medium text-[#f3f4f6]">{CK_AGREEMENT_LEAD_IN}</p>
             </div>
 
-            <div className="space-y-3 p-6 sm:p-7">
+            <div className="space-y-3 p-5 sm:p-7">
               {CK_AGREEMENT_CLAUSES.map((clause) => {
                 const isMandatory = Boolean(clause.highlighted || clause.mandatory);
                 if (isMandatory) {
@@ -1042,7 +1164,7 @@ export function ApplyPortalClient({
                     className="rounded-lg border border-[#232732] bg-[#171a21]/70 p-4"
                   >
                     <div className="flex items-baseline gap-2.5">
-                      <span className="font-mono text-xs font-medium text-[#697282]">
+                      <span className="font-mono text-xs font-medium text-[#858e9e]">
                         {String(clause.number).padStart(2, "0")}
                       </span>
                       <div className="min-w-0">
@@ -1075,7 +1197,7 @@ export function ApplyPortalClient({
                     checked={form.agreementAccepted}
                     onChange={(e) => updateField("agreementAccepted", e.target.checked)}
                     disabled={submitting}
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#343b4a] bg-[#0a0b0e] accent-[#34a874]"
+                    className="mt-0.5 h-5 w-5 shrink-0 rounded border-[#343b4a] bg-[#0a0b0e] accent-[#34a874] sm:h-4 sm:w-4"
                   />
                   <span className="text-sm leading-snug text-[#f3f4f6]">
                     I have read, understood, and voluntarily accept all six clauses of the Character
@@ -1093,7 +1215,7 @@ export function ApplyPortalClient({
                       className="text-xs font-medium text-[#f3f4f6]"
                     >
                       Electronic Signature (type your Character Name){" "}
-                      <span className="text-[#d94f56]">*</span>
+                      <span className="text-[#e6787d]">*</span>
                     </label>
                     {signatureCheck.state === "match" ? (
                       <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#59c191]">
@@ -1105,11 +1227,11 @@ export function ApplyPortalClient({
                         Must match &quot;{signatureCheck.expected}&quot;
                       </span>
                     ) : signatureCheck.state === "need_name" ? (
-                      <span className="font-mono text-[11px] text-[#697282]">
+                      <span className="font-mono text-[11px] text-[#858e9e]">
                         Enter Character Name above first
                       </span>
                     ) : (
-                      <span className="font-mono text-[11px] text-[#697282]">
+                      <span className="font-mono text-[11px] text-[#858e9e]">
                         Expected: {signatureCheck.expected}
                       </span>
                     )}
@@ -1122,7 +1244,7 @@ export function ApplyPortalClient({
                     onChange={(e) => updateField("signature", e.target.value)}
                     disabled={submitting}
                     placeholder={signatureCheck.expected || "Exact Character Name"}
-                    className={`dossier-input font-mono ${
+                    className={`dossier-input min-h-[44px] font-mono sm:min-h-0 ${
                       fieldErrors.signature || signatureCheck.state === "mismatch"
                         ? "dossier-input-error"
                         : signatureCheck.state === "match"
@@ -1138,25 +1260,17 @@ export function ApplyPortalClient({
             </div>
           </section>
 
-          {submitError ? (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-[#d94f56]/35 bg-[#d94f56]/10 px-4 py-3 text-sm text-[#e6787d]"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{submitError}</span>
-            </div>
-          ) : null}
+          {submitError ? <InlineAlert variant="error">{submitError}</InlineAlert> : null}
 
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#232732] bg-[#111318] px-5 py-4">
-            <p className="text-xs text-[#697282]">
+            <p className="text-xs text-[#858e9e]">
               Submitting locks your dossier for staff review. You can re-apply after a decision if
               needed.
             </p>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-5 py-2.5 text-sm font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5e7eb] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-5 py-2.5 text-sm font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5e7eb] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
             >
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               <span>{submitting ? "Submitting Dossier…" : "Submit Application"}</span>
@@ -1168,7 +1282,7 @@ export function ApplyPortalClient({
       {pastApplications.length > 0 ? (
         <section className="space-y-4 border-t border-[#232732] pt-8">
           <div className="flex items-center gap-2">
-            <History className="h-4 w-4 text-[#697282]" aria-hidden="true" />
+            <History className="h-4 w-4 text-[#858e9e]" aria-hidden="true" />
             <h2 className="text-base font-semibold text-[#f3f4f6]">Past Applications</h2>
             <span className="rounded-full border border-[#232732] bg-[#171a21] px-2 py-0.5 font-mono text-[11px] text-[#9aa3b2]">
               {pastApplications.length}
@@ -1179,40 +1293,80 @@ export function ApplyPortalClient({
             {pastApplications.map((app) => {
               const decisionDate = app.ck_at || app.reviewed_at || app.updated_at;
               const reason = app.ck_reason || app.rejection_reason;
+              const expanded = Boolean(expandedPastIds[app.id]);
               return (
-                <article
-                  key={app.id}
-                  className="dossier-card flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between"
-                >
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="text-sm font-semibold text-[#f3f4f6]">
-                        {app.character_name || "Unnamed Character"}
-                      </span>
-                      <StatusBadge status={app.status} />
-                      <span className="font-mono text-[11px] text-[#697282]">
-                        #{shortId(app.id)}
-                      </span>
-                    </div>
-                    {reason ? (
-                      <p className="whitespace-pre-wrap break-words rounded-lg border border-[#232732] bg-[#171a21] px-3 py-2 text-xs leading-relaxed text-[#9aa3b2]">
-                        <span className="font-medium text-[#f3f4f6]">
-                          {app.ck_reason ? "CK Reason: " : "Reason: "}
+                <article key={app.id} className="dossier-card overflow-hidden">
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    onClick={() =>
+                      setExpandedPastIds((prev) => ({ ...prev, [app.id]: !prev[app.id] }))
+                    }
+                    className="flex w-full flex-col gap-3 p-5 text-left transition-colors hover:bg-[#151821] sm:flex-row sm:items-start sm:justify-between"
+                  >
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span className="text-sm font-semibold text-[#f3f4f6]">
+                          {app.character_name || "Unnamed Character"}
                         </span>
-                        {reason}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="shrink-0 font-mono text-[11px] text-[#697282] sm:text-right">
-                    <div>
-                      Submitted <TimestampText iso={app.submitted_at || app.created_at} />
-                    </div>
-                    {decisionDate && (app.ck_at || app.reviewed_at) ? (
-                      <div className="mt-0.5">
-                        Updated <TimestampText iso={decisionDate} />
+                        <StatusBadge status={app.status} />
+                        <span className="font-mono text-[11px] text-[#858e9e]">
+                          #{shortId(app.id)}
+                        </span>
                       </div>
-                    ) : null}
-                  </div>
+                      {reason ? (
+                        <p className="whitespace-pre-wrap break-words rounded-lg border border-[#232732] bg-[#171a21] px-3 py-2 text-xs leading-relaxed text-[#9aa3b2]">
+                          <span className="font-medium text-[#f3f4f6]">
+                            {app.ck_reason ? "CK Reason: " : "Reason: "}
+                          </span>
+                          {reason}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3 font-mono text-[11px] text-[#858e9e] sm:text-right">
+                      <div>
+                        <div>
+                          Submitted <TimestampText iso={app.submitted_at || app.created_at} />
+                        </div>
+                        {decisionDate && (app.ck_at || app.reviewed_at) ? (
+                          <div className="mt-0.5">
+                            Updated <TimestampText iso={decisionDate} />
+                          </div>
+                        ) : null}
+                      </div>
+                      {expanded ? (
+                        <ChevronUp className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      )}
+                    </div>
+                  </button>
+
+                  {expanded ? (
+                    <div className="space-y-3 border-t border-[#232732] bg-[#111318]/60 p-5 text-xs">
+                      <div className="flex flex-wrap gap-3 font-mono text-[#9aa3b2]">
+                        <span>IC Age: {app.character_age ?? "—"}</span>
+                        <span>OOC Age: {app.ooc_age ?? "—"}</span>
+                        <span>Agreement: {formatAgreementVersion(app.agreement_version)}</span>
+                      </div>
+                      {[
+                        { label: "Previous Faction / Gang Experience", value: app.faction_experience },
+                        { label: "Why they wanted to join", value: app.application_reason },
+                        { label: "Recruiter / Referrer", value: app.recruiter },
+                        { label: "Server Experience", value: app.server_experience },
+                        { label: "Character Suitability", value: app.character_suitability },
+                      ].map((row) => (
+                        <div key={row.label} className="rounded-lg border border-[#232732] bg-[#171a21]/60 p-3">
+                          <div className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
+                            {row.label}
+                          </div>
+                          <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-[#f3f4f6]">
+                            {row.value || "—"}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                 </article>
               );
             })}
@@ -1244,12 +1398,12 @@ function ActiveApplicationTracker({
 
   return (
     <div className="space-y-6">
-      <section className="dossier-card p-6 sm:p-7">
+      <section className="dossier-card p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#232732] pb-5">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <StatusBadge status={application.status} />
-              <span className="font-mono text-xs text-[#697282]">
+              <span className="font-mono text-xs text-[#858e9e]">
                 #{shortId(application.id)}
               </span>
             </div>
@@ -1263,11 +1417,11 @@ function ActiveApplicationTracker({
           </div>
           <div className="flex flex-wrap gap-3 font-mono text-xs">
             <div className="rounded-lg border border-[#232732] bg-[#171a21] px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-[#697282]">IC Age</div>
+              <div className="text-[10px] uppercase tracking-wider text-[#858e9e]">IC Age</div>
               <div className="mt-0.5 text-[#f3f4f6]">{application.character_age ?? "—"}</div>
             </div>
             <div className="rounded-lg border border-[#232732] bg-[#171a21] px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-[#697282]">OOC Age</div>
+              <div className="text-[10px] uppercase tracking-wider text-[#858e9e]">OOC Age</div>
               <div className="mt-0.5 text-[#f3f4f6]">{application.ooc_age ?? "—"}</div>
             </div>
           </div>
@@ -1292,7 +1446,7 @@ function ActiveApplicationTracker({
                     ? "border-[#34a874]/50 bg-[#34a874]/20 text-[#59c191]"
                     : step.state === "active"
                       ? "border-[#d99a2b]/60 bg-[#d99a2b]/20 text-[#e7b455]"
-                      : "border-[#232732] bg-[#111318] text-[#697282]"
+                      : "border-[#232732] bg-[#111318] text-[#858e9e]"
                 }`}
               >
                 {step.state === "done" ? (
@@ -1304,12 +1458,12 @@ function ActiveApplicationTracker({
               <div className="min-w-0">
                 <div
                   className={`text-sm font-medium ${
-                    step.state === "pending" ? "text-[#697282]" : "text-[#f3f4f6]"
+                    step.state === "pending" ? "text-[#858e9e]" : "text-[#f3f4f6]"
                   }`}
                 >
                   {step.label}
                 </div>
-                <div className="text-[11px] text-[#697282]">
+                <div className="text-[11px] text-[#858e9e]">
                   {step.state === "done"
                     ? "Received"
                     : step.state === "active"
@@ -1323,7 +1477,7 @@ function ActiveApplicationTracker({
 
         <dl className="mt-6 grid gap-3 border-t border-[#232732] pt-5 text-xs sm:grid-cols-3">
           <div className="rounded-lg border border-[#232732] bg-[#171a21]/70 px-3.5 py-2.5">
-            <dt className="font-mono text-[10px] uppercase tracking-wider text-[#697282]">
+            <dt className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
               Submitted
             </dt>
             <dd className="mt-1 font-mono text-[#f3f4f6]">
@@ -1331,7 +1485,7 @@ function ActiveApplicationTracker({
             </dd>
           </div>
           <div className="rounded-lg border border-[#232732] bg-[#171a21]/70 px-3.5 py-2.5">
-            <dt className="font-mono text-[10px] uppercase tracking-wider text-[#697282]">
+            <dt className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
               CK Agreement
             </dt>
             <dd className="mt-1 font-mono text-[#59c191]">
@@ -1340,7 +1494,7 @@ function ActiveApplicationTracker({
             </dd>
           </div>
           <div className="rounded-lg border border-[#232732] bg-[#171a21]/70 px-3.5 py-2.5">
-            <dt className="font-mono text-[10px] uppercase tracking-wider text-[#697282]">
+            <dt className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
               Signed By
             </dt>
             <dd className="mt-1 truncate font-mono text-[#f3f4f6]">
@@ -1350,9 +1504,9 @@ function ActiveApplicationTracker({
         </dl>
       </section>
 
-      <section className="dossier-card p-6 sm:p-7">
+      <section className="dossier-card p-5 sm:p-7">
         <div className="mb-5 border-b border-[#232732] pb-4">
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#697282]">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#858e9e]">
             Read-Only Summary
           </p>
           <h3 className="mt-1 text-base font-semibold text-[#f3f4f6]">Submitted Responses</h3>
@@ -1360,7 +1514,7 @@ function ActiveApplicationTracker({
         <div className="space-y-4">
           {qaRows.map((row) => (
             <div key={row.label} className="rounded-lg border border-[#232732] bg-[#171a21]/70 p-4">
-              <div className="text-xs font-medium uppercase tracking-wider text-[#697282]">
+              <div className="text-xs font-medium uppercase tracking-wider text-[#858e9e]">
                 {row.label}
               </div>
               <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#f3f4f6]">

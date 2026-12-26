@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { SNOWFLAKE_RE } from "@/lib/env";
@@ -8,7 +9,7 @@ import {
   jsonOk,
   parseJsonBody,
 } from "@/lib/security";
-import { getPortalSettings, isSafeHttpsUrl } from "@/lib/settings";
+import { getPortalSettings, isSafeHttpsUrl, PORTAL_SETTINGS_CACHE_TAG } from "@/lib/settings";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -107,6 +108,12 @@ export async function PATCH(request: Request) {
 
     if (error) {
       throw new Error(`UPDATE_SETTINGS_FAILED:${error.code ?? "unknown"}`);
+    }
+
+    try {
+      revalidateTag(PORTAL_SETTINGS_CACHE_TAG);
+    } catch {
+      // Ignore outside Next.js cache context.
     }
 
     const normalized = {
