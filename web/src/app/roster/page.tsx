@@ -26,7 +26,10 @@ export default async function PublicRosterPage() {
       const allowlistSet = new Set(env.APPROVED_ROLE_IDS);
       const supabase = getSupabaseAdmin();
       const [membersRes, rolesRes] = await Promise.all([
-        supabase.from("guild_members_cache").select("user_id,username,global_name,nickname,avatar,highest_role_id"),
+        supabase
+          .from("guild_members_cache")
+          .select("user_id,username,global_name,nickname,avatar,highest_role_id")
+          .not("highest_role_id", "is", null),
         supabase
           .from("guild_roles_cache")
           .select("*")

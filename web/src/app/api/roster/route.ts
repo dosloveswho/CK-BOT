@@ -22,6 +22,7 @@ export async function GET() {
       supabase
         .from("guild_members_cache")
         .select("user_id,username,global_name,nickname,avatar,highest_role_id,highest_role_name,joined_at")
+        .not("highest_role_id", "is", null)
         .order("joined_at", { ascending: true }),
       supabase
         .from("guild_roles_cache")

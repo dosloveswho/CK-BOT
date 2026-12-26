@@ -49,20 +49,32 @@ export async function POST(request: Request) {
     const allowlistSet = new Set(env.APPROVED_ROLE_IDS);
     const supabase = getSupabaseAdmin();
 
-    const [membersRes, rolesRes, appsRes] = await Promise.all([
-      supabase.from("guild_members_cache").select("*"),
+    const allMembers: GuildMemberCacheRow[] = [];
+    const PAGE_SIZE = 1000;
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const pageRes = await supabase
+        .from("guild_members_cache")
+        .select("*")
+        .order("user_id", { ascending: true })
+        .range(from, from + PAGE_SIZE - 1);
+      if (pageRes.error) {
+        throw new Error(`BULK_MEMBERS_FETCH_FAILED:${pageRes.error.code ?? "unknown"}`);
+      }
+      const batch = (pageRes.data ?? []) as GuildMemberCacheRow[];
+      allMembers.push(...batch);
+      if (batch.length < PAGE_SIZE) break;
+    }
+
+    const [rolesRes, appsRes] = await Promise.all([
       supabase.from("guild_roles_cache").select("*").order("position", { ascending: false }),
       supabase
         .from("applications")
-        .select("id,user_id,character_name,assigned_role_id,status")
+        .select("id,user_id,assigned_role_id,status")
         .eq("status", "APPROVED")
         .is("deleted_at", null)
         .order("reviewed_at", { ascending: false }),
     ]);
 
-    if (membersRes.error) {
-      throw new Error(`BULK_MEMBERS_FETCH_FAILED:${membersRes.error.code ?? "unknown"}`);
-    }
     if (rolesRes.error) {
       throw new Error(`BULK_ROLES_FETCH_FAILED:${rolesRes.error.code ?? "unknown"}`);
     }
@@ -73,12 +85,11 @@ export async function POST(request: Request) {
 
     const latestAppByUser = new Map<
       string,
-      { id: string; character_name: string | null; assigned_role_id: string | null }
+      { id: string; assigned_role_id: string | null }
     >();
     for (const app of (appsRes.data ?? []) as Array<{
       id: string;
       user_id: string;
-      character_name: string | null;
       assigned_role_id: string | null;
     }>) {
       if (!latestAppByUser.has(app.user_id)) {
@@ -86,7 +97,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const matchableMembers: MatchableMember[] = ((membersRes.data ?? []) as GuildMemberCacheRow[]).map((m) => {
+    const matchableMembers: MatchableMember[] = allMembers.map((m) => {
       const app = latestAppByUser.get(m.user_id);
       return {
         user_id: m.user_id,
@@ -95,7 +106,7 @@ export async function POST(request: Request) {
         nickname: m.nickname,
         highest_role_id: m.highest_role_id,
         highest_role_name: m.highest_role_name,
-        character_name: app?.character_name ?? null,
+        character_name: null,
         application_id: app?.id ?? null,
         assigned_role_id: app?.assigned_role_id ?? null,
       };

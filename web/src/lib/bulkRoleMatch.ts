@@ -60,13 +60,14 @@ export function normalizeLoose(raw: string): string {
 }
 
 function memberSearchFields(m: MatchableMember): string[] {
-  return [m.character_name, m.nickname, m.global_name, m.username]
+  // Match strictly against live Discord member names (server nickname, display name, username).
+  return [m.nickname, m.global_name, m.username]
     .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
     .map(normalizeLoose);
 }
 
 function displayLabel(m: MatchableMember): string {
-  return m.character_name || m.nickname || m.global_name || m.username;
+  return m.nickname || m.global_name || m.username;
 }
 
 function resolveMember(

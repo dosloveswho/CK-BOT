@@ -15,7 +15,11 @@ export async function GET(request: Request) {
     const supabase = getSupabaseAdmin();
 
     const [membersRes, rolesRes, appsRes, jobsRes] = await Promise.all([
-      supabase.from("guild_members_cache").select("*").order("joined_at", { ascending: true }),
+      supabase
+        .from("guild_members_cache")
+        .select("*")
+        .not("highest_role_id", "is", null)
+        .order("joined_at", { ascending: true }),
       supabase
         .from("guild_roles_cache")
         .select("*")

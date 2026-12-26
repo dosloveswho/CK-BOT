@@ -44,26 +44,19 @@ function toCacheInput(member: GuildMember): GuildMemberCacheInput {
 }
 
 /**
- * Syncs all members who currently hold at least one APPROVED_ROLE_IDS or
- * DISPLAY_ONLY_ROLE_IDS role into Supabase guild_members_cache.
+ * Syncs ALL non-bot Discord guild members into Supabase guild_members_cache so the
+ * web portal's Bulk Role Update matcher finds members by their live Discord
+ * nickname, display name, or username (even before they hold a faction role).
+ * Roster display pages filter on highest_role_id IS NOT NULL.
  */
 export async function syncGuildMembersCache(guild: Guild): Promise<void> {
   try {
-    const trackedIds = getTrackedRoleIds();
-    if (trackedIds.length === 0) {
-      await GuildMembersRepo.pruneMissingMembers([]);
-      return;
-    }
-
     await guild.roles.fetch();
     const members = await guild.members.fetch();
-    const trackedSet = new Set(trackedIds);
     const toUpsert: GuildMemberCacheInput[] = [];
 
     for (const member of members.values()) {
       if (member.user.bot) continue;
-      const holdsFactionRole = member.roles.cache.some((role) => trackedSet.has(role.id));
-      if (!holdsFactionRole) continue;
       toUpsert.push(toCacheInput(member));
     }
 
@@ -72,9 +65,10 @@ export async function syncGuildMembersCache(guild: Guild): Promise<void> {
     }
     await GuildMembersRepo.pruneMissingMembers(toUpsert.map((m) => m.user_id));
 
-    logInfo("Synced faction guild members roster cache", {
+    logInfo("Synced all Discord guild members cache", {
       guildId: guild.id,
       memberCount: toUpsert.length,
+      factionMemberCount: toUpsert.filter((m) => m.highest_role_id !== null).length,
     });
   } catch (err) {
     logError("Failed to sync guild members roster cache", err, { guildId: guild.id });
@@ -84,13 +78,7 @@ export async function syncGuildMembersCache(guild: Guild): Promise<void> {
 export async function handleMemberCacheUpdate(member: GuildMember): Promise<void> {
   if (member.guild.id !== config.DISCORD_GUILD_ID || member.user.bot) return;
   try {
-    const trackedSet = new Set(getTrackedRoleIds());
-    const holdsFactionRole = member.roles.cache.some((role) => trackedSet.has(role.id));
-    if (holdsFactionRole) {
-      await GuildMembersRepo.upsertMembers([toCacheInput(member)]);
-    } else {
-      await GuildMembersRepo.deleteMember(member.id);
-    }
+    await GuildMembersRepo.upsertMembers([toCacheInput(member)]);
   } catch (err) {
     logWarn("Failed to update member in roster cache", {
       userId: member.id,
