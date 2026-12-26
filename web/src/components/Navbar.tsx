@@ -54,16 +54,18 @@ export function Navbar({ factionName, user }: NavbarProps) {
           </Link>
 
           <nav aria-label="Primary" className="flex items-center gap-1">
-            <Link
-              href="/apply"
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-                isApplyActive
-                  ? "bg-[#171a21] text-[#f3f4f6]"
-                  : "text-[#9aa3b2] hover:bg-[#111318] hover:text-[#f3f4f6]"
-              }`}
-            >
-              Apply
-            </Link>
+            {!user?.hasFactionRole ? (
+              <Link
+                href="/apply"
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                  isApplyActive
+                    ? "bg-[#171a21] text-[#f3f4f6]"
+                    : "text-[#9aa3b2] hover:bg-[#111318] hover:text-[#f3f4f6]"
+                }`}
+              >
+                Apply
+              </Link>
+            ) : null}
             <Link
               href="/roles"
               className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${

@@ -175,6 +175,7 @@ export interface SessionUser {
   avatarUrl: string;
   isGuildMember: boolean;
   isStaff: boolean;
+  hasFactionRole: boolean;
   rolesCheckedAt: number;
   expiresAt: number;
 }
@@ -191,6 +192,7 @@ export interface ApplicationMeResponse {
   draft: ApplicationDraftRow | null;
   agreementVersion: string;
   isGuildMember: boolean;
+  hasFactionRole?: boolean;
 }
 
 export interface ApplicationDraftResponse {

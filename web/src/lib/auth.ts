@@ -3,6 +3,7 @@ import type { NextResponse } from "next/server";
 import { decryptJson, encryptJson, verifyOAuthState } from "./crypto";
 import {
   buildDiscordAvatarUrl,
+  evaluateFactionRole,
   evaluateStaffRoles,
   fetchGuildMember,
 } from "./discord";
@@ -24,6 +25,7 @@ export interface EncryptedSessionPayload {
   accessToken: string;
   isGuildMember: boolean;
   isStaff: boolean;
+  hasFactionRole?: boolean;
   rolesCheckedAt: number;
   exp: number;
 }
@@ -60,6 +62,7 @@ function isValidSessionPayload(value: unknown): value is EncryptedSessionPayload
     candidate.accessToken.length > 0 &&
     typeof candidate.isGuildMember === "boolean" &&
     typeof candidate.isStaff === "boolean" &&
+    (candidate.hasFactionRole === undefined || typeof candidate.hasFactionRole === "boolean") &&
     typeof candidate.rolesCheckedAt === "number" &&
     Number.isFinite(candidate.rolesCheckedAt) &&
     typeof candidate.exp === "number" &&
@@ -77,6 +80,7 @@ export function createSessionPayload(input: {
   tokenExpiresInSec: number;
   isGuildMember: boolean;
   isStaff: boolean;
+  hasFactionRole: boolean;
 }): EncryptedSessionPayload {
   const now = Date.now();
   const cappedTtlSec = Math.max(
@@ -91,6 +95,7 @@ export function createSessionPayload(input: {
     accessToken: input.accessToken,
     isGuildMember: input.isGuildMember,
     isStaff: input.isStaff,
+    hasFactionRole: input.hasFactionRole,
     rolesCheckedAt: now,
     exp: now + cappedTtlSec * 1000,
   };
@@ -192,6 +197,7 @@ export function toSessionUser(payload: EncryptedSessionPayload): SessionUser {
     avatarUrl: buildDiscordAvatarUrl(payload.userId, payload.avatar),
     isGuildMember: payload.isGuildMember,
     isStaff: payload.isStaff,
+    hasFactionRole: Boolean(payload.hasFactionRole),
     rolesCheckedAt: payload.rolesCheckedAt,
     expiresAt: payload.exp,
   };
@@ -226,12 +232,14 @@ export async function refreshSessionRoles(
   }
 
   const isStaff = memberRes.isMember ? evaluateStaffRoles(memberRes.roles) : false;
+  const hasFactionRole = memberRes.isMember ? evaluateFactionRole(memberRes.roles) : false;
   return {
     ok: true,
     session: {
       ...payload,
       isGuildMember: memberRes.isMember,
       isStaff,
+      hasFactionRole,
       rolesCheckedAt: Date.now(),
     },
   };

@@ -226,6 +226,10 @@ export function ApplyPortalClient({
         }
 
         const data = (await res.json()) as ApplicationMeResponse;
+        if (data.hasFactionRole) {
+          window.location.replace("/roles");
+          return;
+        }
         setActiveApplication(data.activeApplication);
         setPastApplications(data.pastApplications);
         setAgreementVersion(data.agreementVersion);

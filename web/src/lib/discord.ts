@@ -178,6 +178,13 @@ export function evaluateStaffRoles(roles: string[]): boolean {
   return false;
 }
 
+export function evaluateFactionRole(roles: string[]): boolean {
+  const env = getEnv();
+  if (env.APPROVED_ROLE_IDS.length === 0) return false;
+  const roleSet = new Set(roles);
+  return env.APPROVED_ROLE_IDS.some((roleId) => roleSet.has(roleId));
+}
+
 export function buildDiscordAvatarUrl(userId: string, avatarHash: string | null): string {
   if (avatarHash && /^[a-zA-Z0-9_]+$/.test(avatarHash)) {
     const ext = avatarHash.startsWith("a_") ? "gif" : "png";

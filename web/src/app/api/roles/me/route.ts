@@ -1,5 +1,5 @@
 import { applyRefreshedSessionCookie, requireAuth } from "@/lib/auth";
-import { fetchGuildMember } from "@/lib/discord";
+import { evaluateFactionRole, evaluateStaffRoles, fetchGuildMember } from "@/lib/discord";
 import { getEnv } from "@/lib/env";
 import { jsonError, jsonOk } from "@/lib/security";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -45,6 +45,16 @@ export async function GET(request: Request) {
     const memberRoleIds = new Set(memberRes.ok && memberRes.isMember ? memberRes.roles : []);
     const currentRoles = allowlistedRoles.filter((role) => memberRoleIds.has(role.role_id));
 
+    const updatedSession = memberRes.ok
+      ? {
+          ...session,
+          isGuildMember: memberRes.isMember,
+          isStaff: memberRes.isMember ? evaluateStaffRoles(memberRes.roles) : false,
+          hasFactionRole: memberRes.isMember ? evaluateFactionRole(memberRes.roles) : false,
+          rolesCheckedAt: Date.now(),
+        }
+      : session;
+
     const requests = (reqRes.data ?? []) as RoleRequestRow[];
     const activeRequest = requests.find((r) => r.status === "PENDING") ?? null;
     const pastRequests = requests.filter((r) => r.id !== activeRequest?.id);
@@ -56,7 +66,7 @@ export async function GET(request: Request) {
       activeRequest,
       pastRequests,
     });
-    return applyRefreshedSessionCookie(response, session, false);
+    return applyRefreshedSessionCookie(response, updatedSession, memberRes.ok);
   } catch (err) {
     return jsonError(err, "Failed to load role information.");
   }

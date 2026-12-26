@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { DiscordMark } from "@/components/DiscordMark";
 import { Navbar } from "@/components/Navbar";
-import { readSession, toSessionUser } from "@/lib/auth";
+import { readSession, refreshSessionRoles, toSessionUser } from "@/lib/auth";
 import { getPublicAgreementVersion, getPublicFactionName } from "@/lib/env";
 import { formatAgreementVersion } from "@/lib/formatting";
 
@@ -70,7 +70,14 @@ export default async function LandingPage({
 }: {
   searchParams: Promise<{ error?: string | string[] }>;
 }) {
-  const [session, resolvedParams] = await Promise.all([readSession(), searchParams]);
+  const [existingSession, resolvedParams] = await Promise.all([readSession(), searchParams]);
+  let session = existingSession;
+  if (session) {
+    const refreshed = await refreshSessionRoles(session);
+    if (refreshed.ok) {
+      session = refreshed.session;
+    }
+  }
   const user = session ? toSessionUser(session) : null;
   const factionName = getPublicFactionName();
   const agreementVersion = formatAgreementVersion(getPublicAgreementVersion());
@@ -127,10 +134,10 @@ export default async function LandingPage({
               {user ? (
                 <>
                   <Link
-                    href="/apply"
+                    href={user.hasFactionRole ? "/roles" : "/apply"}
                     className="inline-flex items-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-5 py-2.5 text-sm font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5e7eb]"
                   >
-                    <span>Open Application</span>
+                    <span>{user.hasFactionRole ? "Role & Promotion Request" : "Open Application"}</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                   {user.isStaff ? (

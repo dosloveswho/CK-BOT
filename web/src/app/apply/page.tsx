@@ -1,6 +1,7 @@
+import { redirect } from "next/navigation";
 import { ApplyPortalClient } from "@/components/ApplyPortalClient";
 import { Navbar } from "@/components/Navbar";
-import { readSession, toSessionUser } from "@/lib/auth";
+import { readSession, refreshSessionRoles, toSessionUser } from "@/lib/auth";
 import { getPublicAgreementVersion, getPublicFactionName } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,18 @@ export const metadata = {
 };
 
 export default async function ApplyPage() {
-  const session = await readSession();
+  let session = await readSession();
+  if (session) {
+    // Always fetch live roles when visiting /apply so existing role-holders are routed straight to /roles.
+    const refreshed = await refreshSessionRoles(session);
+    if (refreshed.ok) {
+      session = refreshed.session;
+    }
+    if (session.hasFactionRole) {
+      redirect("/roles");
+    }
+  }
+
   const user = session ? toSessionUser(session) : null;
   const factionName = getPublicFactionName();
   const agreementVersion = getPublicAgreementVersion();

@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     let session = await requireAuth(request);
     let refreshed = false;
 
-    if (!session.isGuildMember || isRoleCacheStale(session)) {
+    if (!session.isGuildMember || session.hasFactionRole === undefined || isRoleCacheStale(session)) {
       const refreshResult = await refreshSessionRoles(session);
       if (refreshResult.ok) {
         session = refreshResult.session;
@@ -72,6 +72,7 @@ export async function GET(request: Request) {
       draft,
       agreementVersion: env.AGREEMENT_VERSION,
       isGuildMember: session.isGuildMember,
+      hasFactionRole: Boolean(session.hasFactionRole),
     });
     return applyRefreshedSessionCookie(response, session, refreshed);
   } catch (err) {

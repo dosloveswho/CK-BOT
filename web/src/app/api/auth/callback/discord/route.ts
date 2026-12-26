@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth";
 import { timingSafeStringEqual } from "@/lib/crypto";
 import {
+  evaluateFactionRole,
   evaluateStaffRoles,
   exchangeCodeForToken,
   fetchDiscordUser,
@@ -79,6 +80,7 @@ export async function GET(request: Request) {
 
     const isGuildMember = memberResult.isMember;
     const isStaff = isGuildMember ? evaluateStaffRoles(memberResult.roles) : false;
+    const hasFactionRole = isGuildMember ? evaluateFactionRole(memberResult.roles) : false;
 
     const sessionPayload = createSessionPayload({
       userId: profile.id,
@@ -89,9 +91,13 @@ export async function GET(request: Request) {
       tokenExpiresInSec: tokenData.expiresIn,
       isGuildMember,
       isStaff,
+      hasFactionRole,
     });
 
-    const targetUrl = new URL(fallbackNext, appUrl);
+    // If the logged-in member already holds an approved faction role and was heading to /apply, send them straight to /roles.
+    const destinationPath =
+      hasFactionRole && (fallbackNext === "/apply" || fallbackNext === "/") ? "/roles" : fallbackNext;
+    const targetUrl = new URL(destinationPath, appUrl);
     const response = NextResponse.redirect(targetUrl.toString(), { status: 302 });
     response.headers.set("Cache-Control", "no-store");
     clearOAuthStateCookie(response);
