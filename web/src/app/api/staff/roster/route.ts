@@ -77,7 +77,7 @@ export async function GET(request: Request) {
           role_ids: Array.isArray(m.role_ids) ? m.role_ids : [],
           avatarUrl: buildDiscordAvatarUrl(m.user_id, m.avatar),
           applicationId: app?.id ?? null,
-          characterName: app?.character_name ?? m.nickname ?? null,
+          characterName: m.nickname || m.global_name || app?.character_name || null,
           latestJob: latestJobByUser.get(m.user_id) ?? null,
         };
       })
