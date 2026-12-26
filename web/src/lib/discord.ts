@@ -180,9 +180,10 @@ export function evaluateStaffRoles(roles: string[]): boolean {
 
 export function evaluateFactionRole(roles: string[]): boolean {
   const env = getEnv();
-  if (env.APPROVED_ROLE_IDS.length === 0) return false;
+  const tracked = [...env.APPROVED_ROLE_IDS, ...env.DISPLAY_ONLY_ROLE_IDS];
+  if (tracked.length === 0) return false;
   const roleSet = new Set(roles);
-  return env.APPROVED_ROLE_IDS.some((roleId) => roleSet.has(roleId));
+  return tracked.some((roleId) => roleSet.has(roleId));
 }
 
 export function buildDiscordAvatarUrl(userId: string, avatarHash: string | null): string {

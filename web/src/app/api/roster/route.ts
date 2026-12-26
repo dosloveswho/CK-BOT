@@ -25,8 +25,7 @@ export async function GET() {
         .order("joined_at", { ascending: true }),
       supabase
         .from("guild_roles_cache")
-        .select("role_id,name,color,position")
-        .eq("allowlisted", true)
+        .select("role_id,name,color,position,allowlisted")
         .order("position", { ascending: false }),
     ]);
 
@@ -35,7 +34,7 @@ export async function GET() {
     }
 
     const roles = ((rolesRes.data ?? []) as GuildRoleCacheRow[]).filter((r) =>
-      allowlistSet.size === 0 ? true : allowlistSet.has(r.role_id),
+      !r.allowlisted ? true : allowlistSet.size === 0 ? true : allowlistSet.has(r.role_id),
     );
     const posMap = new Map(roles.map((r) => [r.role_id, r.position]));
 

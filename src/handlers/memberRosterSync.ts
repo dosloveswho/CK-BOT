@@ -6,10 +6,15 @@ import { logError, logInfo, logWarn } from "../utils/logger";
 const ROSTER_RESYNC_INTERVAL_MS = 10 * 60 * 1000;
 let resyncTimer: NodeJS.Timeout | null = null;
 
-function pickHighestAllowlistedRole(member: GuildMember): { id: string; name: string } | null {
-  if (config.APPROVED_ROLE_IDS.length === 0) return null;
+function getTrackedRoleIds(): string[] {
+  return [...new Set([...config.APPROVED_ROLE_IDS, ...config.DISPLAY_ONLY_ROLE_IDS])];
+}
+
+function pickHighestTrackedRole(member: GuildMember): { id: string; name: string } | null {
+  const trackedIds = getTrackedRoleIds();
+  if (trackedIds.length === 0) return null;
   let best: { id: string; name: string; position: number } | null = null;
-  for (const roleId of config.APPROVED_ROLE_IDS) {
+  for (const roleId of trackedIds) {
     if (!member.roles.cache.has(roleId)) continue;
     const role = member.guild.roles.cache.get(roleId);
     const position = role?.position ?? 0;
@@ -22,9 +27,9 @@ function pickHighestAllowlistedRole(member: GuildMember): { id: string; name: st
 }
 
 function toCacheInput(member: GuildMember): GuildMemberCacheInput {
-  const allowlistedSet = new Set(config.APPROVED_ROLE_IDS);
-  const heldAllowlisted = [...member.roles.cache.keys()].filter((id) => allowlistedSet.has(id));
-  const highest = pickHighestAllowlistedRole(member);
+  const trackedSet = new Set(getTrackedRoleIds());
+  const heldTracked = [...member.roles.cache.keys()].filter((id) => trackedSet.has(id));
+  const highest = pickHighestTrackedRole(member);
   return {
     user_id: member.id,
     username: member.user.username,
@@ -33,30 +38,31 @@ function toCacheInput(member: GuildMember): GuildMemberCacheInput {
     avatar: member.user.avatar ?? null,
     highest_role_id: highest?.id ?? null,
     highest_role_name: highest?.name ?? null,
-    role_ids: heldAllowlisted,
+    role_ids: heldTracked,
     joined_at: member.joinedAt ? member.joinedAt.toISOString() : null,
   };
 }
 
 /**
- * Syncs all members who currently hold at least one APPROVED_ROLE_IDS role
- * into Supabase guild_members_cache (for /staff/roster, /roster, and avatars).
+ * Syncs all members who currently hold at least one APPROVED_ROLE_IDS or
+ * DISPLAY_ONLY_ROLE_IDS role into Supabase guild_members_cache.
  */
 export async function syncGuildMembersCache(guild: Guild): Promise<void> {
   try {
-    if (config.APPROVED_ROLE_IDS.length === 0) {
+    const trackedIds = getTrackedRoleIds();
+    if (trackedIds.length === 0) {
       await GuildMembersRepo.pruneMissingMembers([]);
       return;
     }
 
     await guild.roles.fetch();
     const members = await guild.members.fetch();
-    const allowlistedSet = new Set(config.APPROVED_ROLE_IDS);
+    const trackedSet = new Set(trackedIds);
     const toUpsert: GuildMemberCacheInput[] = [];
 
     for (const member of members.values()) {
       if (member.user.bot) continue;
-      const holdsFactionRole = member.roles.cache.some((role) => allowlistedSet.has(role.id));
+      const holdsFactionRole = member.roles.cache.some((role) => trackedSet.has(role.id));
       if (!holdsFactionRole) continue;
       toUpsert.push(toCacheInput(member));
     }
@@ -78,8 +84,8 @@ export async function syncGuildMembersCache(guild: Guild): Promise<void> {
 export async function handleMemberCacheUpdate(member: GuildMember): Promise<void> {
   if (member.guild.id !== config.DISCORD_GUILD_ID || member.user.bot) return;
   try {
-    const allowlistedSet = new Set(config.APPROVED_ROLE_IDS);
-    const holdsFactionRole = member.roles.cache.some((role) => allowlistedSet.has(role.id));
+    const trackedSet = new Set(getTrackedRoleIds());
+    const holdsFactionRole = member.roles.cache.some((role) => trackedSet.has(role.id));
     if (holdsFactionRole) {
       await GuildMembersRepo.upsertMembers([toCacheInput(member)]);
     } else {

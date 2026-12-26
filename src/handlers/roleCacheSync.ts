@@ -4,15 +4,19 @@ import { GuildRolesRepo } from "../db/guildRolesRepo";
 import { logError, logInfo, logWarn } from "../utils/logger";
 
 /**
- * Syncs allowlisted approval roles from Discord into Supabase guild_roles_cache
- * so the web portal can display accurate role names, colors, and hierarchy order
- * without holding a Discord bot token.
+ * Syncs allowlisted approval roles (allowlisted=true) and optional display-only roles
+ * (allowlisted=false) from Discord into Supabase guild_roles_cache so the web portal
+ * can display accurate role names, colors, and hierarchy order without a bot token.
  */
 export async function syncGuildRolesCache(guild: Guild): Promise<void> {
   try {
-    if (config.APPROVED_ROLE_IDS.length === 0) {
+    const approvedSet = new Set(config.APPROVED_ROLE_IDS);
+    const displayOnlyIds = config.DISPLAY_ONLY_ROLE_IDS.filter((id) => !approvedSet.has(id));
+    const trackedIds = [...approvedSet, ...displayOnlyIds];
+
+    if (trackedIds.length === 0) {
       await GuildRolesRepo.pruneMissingAllowlisted([]);
-      logWarn("APPROVED_ROLE_IDS is empty; cleared allowlisted roles cache");
+      logWarn("APPROVED_ROLE_IDS and DISPLAY_ONLY_ROLE_IDS are empty; cleared roles cache");
       return;
     }
 
@@ -20,7 +24,7 @@ export async function syncGuildRolesCache(guild: Guild): Promise<void> {
     const toUpsert: Array<{ role_id: string; name: string; color: number; position: number; allowlisted: boolean }> = [];
     const missing: string[] = [];
 
-    for (const roleId of config.APPROVED_ROLE_IDS) {
+    for (const roleId of trackedIds) {
       const role = roles.get(roleId);
       if (!role) {
         missing.push(roleId);
@@ -31,7 +35,7 @@ export async function syncGuildRolesCache(guild: Guild): Promise<void> {
         name: role.name,
         color: role.color,
         position: role.position,
-        allowlisted: true,
+        allowlisted: approvedSet.has(roleId),
       });
     }
 
@@ -40,13 +44,14 @@ export async function syncGuildRolesCache(guild: Guild): Promise<void> {
     }
     await GuildRolesRepo.pruneMissingAllowlisted(toUpsert.map((row) => row.role_id));
 
-    logInfo("Synced allowlisted guild roles cache", {
+    logInfo("Synced guild roles cache", {
       guildId: guild.id,
-      syncedCount: toUpsert.length,
+      allowlistedCount: toUpsert.filter((r) => r.allowlisted).length,
+      displayOnlyCount: toUpsert.filter((r) => !r.allowlisted).length,
       missingCount: missing.length,
     });
     if (missing.length > 0) {
-      logWarn("Some APPROVED_ROLE_IDS were not found in guild during cache sync", { missingRoleIds: missing });
+      logWarn("Some configured role IDs were not found in guild during cache sync", { missingRoleIds: missing });
     }
   } catch (err) {
     logError("Failed to sync guild roles cache", err, { guildId: guild.id });
@@ -55,7 +60,9 @@ export async function syncGuildRolesCache(guild: Guild): Promise<void> {
 
 export async function handleGuildRoleUpdate(role: Role): Promise<void> {
   if (role.guild.id !== config.DISCORD_GUILD_ID) return;
-  if (!config.APPROVED_ROLE_IDS.includes(role.id)) return;
+  const isApproved = config.APPROVED_ROLE_IDS.includes(role.id);
+  const isDisplayOnly = config.DISPLAY_ONLY_ROLE_IDS.includes(role.id);
+  if (!isApproved && !isDisplayOnly) return;
 
   try {
     await GuildRolesRepo.upsertRoles([
@@ -64,7 +71,7 @@ export async function handleGuildRoleUpdate(role: Role): Promise<void> {
         name: role.name,
         color: role.color,
         position: role.position,
-        allowlisted: true,
+        allowlisted: isApproved,
       },
     ]);
   } catch (err) {

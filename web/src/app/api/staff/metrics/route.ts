@@ -44,7 +44,7 @@ export async function GET(request: Request) {
         .in("action", ["APPROVED", "REJECTED", "CK", "PROMOTED", "ROLE_REQUEST_APPROVED", "ROLE_REQUEST_REJECTED"])
         .order("created_at", { ascending: false })
         .limit(500),
-      supabase.from("guild_roles_cache").select("*").eq("allowlisted", true).order("position", { ascending: false }),
+      supabase.from("guild_roles_cache").select("*").order("position", { ascending: false }),
       supabase.from("guild_members_cache").select("highest_role_id"),
     ]);
 
@@ -75,7 +75,7 @@ export async function GET(request: Request) {
     }
 
     const membersByRole = ((rolesRes.data ?? []) as GuildRoleCacheRow[])
-      .filter((r) => (allowlistSet.size === 0 ? true : allowlistSet.has(r.role_id)))
+      .filter((r) => (!r.allowlisted ? true : allowlistSet.size === 0 ? true : allowlistSet.has(r.role_id)))
       .map((r) => ({
         roleId: r.role_id,
         name: r.name,

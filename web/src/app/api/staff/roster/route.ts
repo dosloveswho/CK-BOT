@@ -19,7 +19,6 @@ export async function GET(request: Request) {
       supabase
         .from("guild_roles_cache")
         .select("*")
-        .eq("allowlisted", true)
         .order("position", { ascending: false })
         .order("name", { ascending: true }),
       supabase
@@ -45,8 +44,11 @@ export async function GET(request: Request) {
 
     const cachedRoles = (rolesRes.data ?? []) as GuildRoleCacheRow[];
     const allowlistedRoles =
-      allowlistSet.size === 0 ? [] : cachedRoles.filter((r) => allowlistSet.has(r.role_id));
-    const rolePosMap = new Map(allowlistedRoles.map((r) => [r.role_id, r.position]));
+      allowlistSet.size === 0
+        ? []
+        : cachedRoles.filter((r) => r.allowlisted && allowlistSet.has(r.role_id));
+    const displayRoles = cachedRoles.filter((r) => r.allowlisted ? allowlistSet.has(r.role_id) : true);
+    const rolePosMap = new Map(displayRoles.map((r) => [r.role_id, r.position]));
 
     const latestAppByUser = new Map<string, { id: string; character_name: string | null }>();
     for (const app of (appsRes.data ?? []) as Array<{ id: string; user_id: string; character_name: string | null }>) {
@@ -84,7 +86,7 @@ export async function GET(request: Request) {
         );
       });
 
-    const response = jsonOk({ members, allowlistedRoles });
+    const response = jsonOk({ members, allowlistedRoles, displayRoles });
     return applyRefreshedSessionCookie(response, session, refreshed);
   } catch (err) {
     return jsonError(err, "Failed to load faction roster.");

@@ -75,6 +75,10 @@ const serverEnvSchema = z.object({
     parseSnowflakeList,
     z.array(snowflakeSchema).default([]),
   ),
+  DISPLAY_ONLY_ROLE_IDS: z.preprocess(
+    parseSnowflakeList,
+    z.array(snowflakeSchema).default([]),
+  ),
   SESSION_SECRET: z.preprocess(
     emptyToUndefined,
     z.string().min(32, "SESSION_SECRET must be at least 32 characters"),

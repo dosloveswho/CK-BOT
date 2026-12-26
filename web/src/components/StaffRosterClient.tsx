@@ -30,6 +30,7 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
   const [user, setUser] = useState<SessionUser | null>(initialUser);
   const [members, setMembers] = useState<RosterMemberItem[]>([]);
   const [roles, setRoles] = useState<GuildRoleCacheRow[]>([]);
+  const [displayRoles, setDisplayRoles] = useState<GuildRoleCacheRow[]>([]);
   const [loading, setLoading] = useState(Boolean(initialUser));
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,9 +73,11 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
         const json = (await res.json()) as {
           members: RosterMemberItem[];
           allowlistedRoles: GuildRoleCacheRow[];
+          displayRoles?: GuildRoleCacheRow[];
         };
         setMembers(json.members);
         setRoles(json.allowlistedRoles);
+        setDisplayRoles(json.displayRoles ?? json.allowlistedRoles);
       } catch {
         setError("Network error while loading roster.");
       } finally {
@@ -174,7 +177,8 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
     );
   }
 
-  const roleColorMap = new Map(roles.map((r) => [r.role_id, roleColorToHex(r.color)]));
+  const roleColorMap = new Map(displayRoles.map((r) => [r.role_id, roleColorToHex(r.color)]));
+  const displayRoleMap = new Map(displayRoles.map((r) => [r.role_id, r]));
   const q = search.trim().toLowerCase();
   const filtered = members.filter((m) => {
     if (roleFilter !== "ALL" && m.highest_role_id !== roleFilter) return false;
@@ -239,7 +243,7 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
             >
               All ({members.length})
             </button>
-            {roles.map((r) => {
+            {displayRoles.map((r) => {
               const count = members.filter((m) => m.highest_role_id === r.role_id).length;
               return (
                 <button
@@ -257,6 +261,11 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
                     style={{ backgroundColor: roleColorToHex(r.color) }}
                   />
                   <span>{r.name}</span>
+                  {!r.allowlisted ? (
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-[#697282]">
+                      View
+                    </span>
+                  ) : null}
                   <span className="font-mono text-[10px] text-[#697282]">{count}</span>
                 </button>
               );
@@ -321,6 +330,11 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
                             }}
                           />
                           <span>{m.highest_role_name || "Unknown Rank"}</span>
+                          {m.highest_role_id && displayRoleMap.get(m.highest_role_id)?.allowlisted === false ? (
+                            <span className="font-mono text-[9px] uppercase tracking-wider text-[#697282]">
+                              Display
+                            </span>
+                          ) : null}
                         </span>
                         <BotSyncBadge
                           status={m.latestJob?.status}

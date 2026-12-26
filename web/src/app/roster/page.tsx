@@ -30,11 +30,10 @@ export default async function PublicRosterPage() {
         supabase
           .from("guild_roles_cache")
           .select("*")
-          .eq("allowlisted", true)
           .order("position", { ascending: false }),
       ]);
       const roles = ((rolesRes.data ?? []) as GuildRoleCacheRow[]).filter((r) =>
-        allowlistSet.size === 0 ? true : allowlistSet.has(r.role_id),
+        !r.allowlisted ? true : allowlistSet.size === 0 ? true : allowlistSet.has(r.role_id),
       );
       const members = (membersRes.data ?? []) as GuildMemberCacheRow[];
       grouped = roles.map((role) => ({

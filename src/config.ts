@@ -44,6 +44,9 @@ const envSchema = z.object({
   // Explicit allowlist of role IDs that staff may grant when approving an application.
   // Empty fails closed (approval is blocked until configured).
   APPROVED_ROLE_IDS: z.preprocess(parseSnowflakeList, z.array(snowflakeSchema).default([])),
+  // Optional read-only role IDs displayed on the website roster/profile (e.g. leadership ranks)
+  // that cannot be assigned via approve, promote, or role requests.
+  DISPLAY_ONLY_ROLE_IDS: z.preprocess(parseSnowflakeList, z.array(snowflakeSchema).default([])),
   TICKET_CATEGORY_ID: z.preprocess(emptyToUndefined, snowflakeSchema),
   APPLICATION_LOG_CHANNEL_ID: z.preprocess(emptyToUndefined, snowflakeSchema),
   // Optional dedicated channel for web application notifications and private interview threads.

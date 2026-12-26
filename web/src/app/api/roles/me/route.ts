@@ -19,7 +19,6 @@ export async function GET(request: Request) {
       supabase
         .from("guild_roles_cache")
         .select("*")
-        .eq("allowlisted", true)
         .order("position", { ascending: false })
         .order("name", { ascending: true }),
       supabase
@@ -48,11 +47,16 @@ export async function GET(request: Request) {
 
     const cachedRoles = (rolesRes.data ?? []) as GuildRoleCacheRow[];
     const allowlistedRoles =
-      allowlistSet.size === 0 ? [] : cachedRoles.filter((role) => allowlistSet.has(role.role_id));
+      allowlistSet.size === 0
+        ? []
+        : cachedRoles.filter((role) => role.allowlisted && allowlistSet.has(role.role_id));
+    const displayRoles = cachedRoles.filter((role) =>
+      role.allowlisted ? allowlistSet.has(role.role_id) : true,
+    );
 
     const isGuildMember = memberRes.ok ? memberRes.isMember : session.isGuildMember;
     const memberRoleIds = new Set(memberRes.ok && memberRes.isMember ? memberRes.roles : []);
-    const currentRoles = allowlistedRoles.filter((role) => memberRoleIds.has(role.role_id));
+    const currentRoles = displayRoles.filter((role) => memberRoleIds.has(role.role_id));
 
     const updatedSession = memberRes.ok
       ? {
