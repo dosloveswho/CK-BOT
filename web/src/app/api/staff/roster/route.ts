@@ -2,8 +2,15 @@ import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { buildDiscordAvatarUrl } from "@/lib/discord";
 import { getEnv } from "@/lib/env";
 import { jsonError, jsonOk } from "@/lib/security";
+import { getPortalSettings } from "@/lib/settings";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import type { BotJobRow, GuildMemberCacheRow, GuildRoleCacheRow, RosterMemberItem } from "@/lib/types";
+import type {
+  BotJobRow,
+  GuildMemberCacheRow,
+  GuildRoleCacheRow,
+  MemberRecordType,
+  RosterMemberItem,
+} from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +21,7 @@ export async function GET(request: Request) {
     const allowlistSet = new Set(env.APPROVED_ROLE_IDS);
     const supabase = getSupabaseAdmin();
 
-    const [membersRes, rolesRes, appsRes, jobsRes] = await Promise.all([
+    const [membersRes, rolesRes, appsRes, jobsRes, settings, recordsRes, syncJobRes] = await Promise.all([
       supabase
         .from("guild_members_cache")
         .select("*")
@@ -34,9 +41,20 @@ export async function GET(request: Request) {
       supabase
         .from("bot_jobs")
         .select("*")
-        .in("job_type", ["DIRECT_ROLE_SYNC", "DIRECT_CK_SYNC", "ROLE_CHANGE_SYNC"])
+        .in("job_type", ["DIRECT_ROLE_SYNC", "DIRECT_CK_SYNC", "ROLE_CHANGE_SYNC", "DIVISION_ROLE_SYNC"])
         .order("created_at", { ascending: false })
-        .limit(200),
+        .limit(250),
+      getPortalSettings(),
+      supabase
+        .from("member_records")
+        .select("user_id,record_type,expires_at"),
+      supabase
+        .from("bot_jobs")
+        .select("id,job_type,status,last_error,created_at,completed_at")
+        .eq("job_type", "FORCE_ROSTER_SYNC")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
     ]);
 
     if (membersRes.error) {
@@ -69,16 +87,41 @@ export async function GET(request: Request) {
       }
     }
 
+    const recordCountsByUser = new Map<string, { strike: number; warning: number; commendation: number }>();
+    if (!recordsRes.error && Array.isArray(recordsRes.data)) {
+      const nowMs = Date.now();
+      for (const rec of recordsRes.data as Array<{
+        user_id: string;
+        record_type: MemberRecordType;
+        expires_at: string | null;
+      }>) {
+        if (rec.expires_at) {
+          const expMs = Date.parse(rec.expires_at);
+          if (!Number.isNaN(expMs) && expMs <= nowMs) continue;
+        }
+        const entry = recordCountsByUser.get(rec.user_id) ?? { strike: 0, warning: 0, commendation: 0 };
+        if (rec.record_type === "STRIKE") entry.strike += 1;
+        else if (rec.record_type === "WARNING") entry.warning += 1;
+        else if (rec.record_type === "COMMENDATION") entry.commendation += 1;
+        recordCountsByUser.set(rec.user_id, entry);
+      }
+    }
+
     const members: RosterMemberItem[] = ((membersRes.data ?? []) as GuildMemberCacheRow[])
       .map((m) => {
         const app = latestAppByUser.get(m.user_id);
+        const counts = recordCountsByUser.get(m.user_id);
         return {
           ...m,
+          division: m.division ?? null,
           role_ids: Array.isArray(m.role_ids) ? m.role_ids : [],
           avatarUrl: buildDiscordAvatarUrl(m.user_id, m.avatar),
           applicationId: app?.id ?? null,
           characterName: m.nickname || m.global_name || app?.character_name || null,
           latestJob: latestJobByUser.get(m.user_id) ?? null,
+          strikeCount: counts?.strike ?? 0,
+          warningCount: counts?.warning ?? 0,
+          commendationCount: counts?.commendation ?? 0,
         };
       })
       .sort((a, b) => {
@@ -90,7 +133,9 @@ export async function GET(request: Request) {
         );
       });
 
-    const response = jsonOk({ members, allowlistedRoles, displayRoles });
+    const divisions = Array.isArray(settings.divisions_json) ? settings.divisions_json : [];
+    const latestSyncJob = syncJobRes.error ? null : (syncJobRes.data ?? null);
+    const response = jsonOk({ members, allowlistedRoles, displayRoles, divisions, latestSyncJob });
     return applyRefreshedSessionCookie(response, session, refreshed);
   } catch (err) {
     return jsonError(err, "Failed to load faction roster.");

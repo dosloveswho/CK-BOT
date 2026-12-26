@@ -33,7 +33,10 @@ export type BotJobType =
   | "ROLE_REQUEST_NOTIFY"
   | "ROLE_CHANGE_SYNC"
   | "DIRECT_ROLE_SYNC"
-  | "DIRECT_CK_SYNC";
+  | "DIRECT_CK_SYNC"
+  | "FORCE_ROSTER_SYNC"
+  | "DISCIPLINE_DM"
+  | "DIVISION_ROLE_SYNC";
 
 export type RoleRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type RoleRequestStatusFilter = "ALL" | RoleRequestStatus;
@@ -305,6 +308,27 @@ export interface RolesMeResponse {
   rankHistory?: StaffActionRow[];
 }
 
+export interface DivisionConfig {
+  id: string;
+  name: string;
+  color: string;
+  discordRoleId?: string | null;
+}
+
+export type MemberRecordType = "STRIKE" | "WARNING" | "COMMENDATION";
+
+export interface MemberRecordRow {
+  id: string;
+  user_id: string;
+  username: string;
+  record_type: MemberRecordType;
+  reason: string;
+  expires_at: string | null;
+  issued_by: string;
+  issued_by_username: string;
+  created_at: string;
+}
+
 export interface GuildMemberCacheRow {
   user_id: string;
   username: string;
@@ -314,6 +338,7 @@ export interface GuildMemberCacheRow {
   highest_role_id: string | null;
   highest_role_name: string | null;
   role_ids: string[];
+  division?: string | null;
   joined_at: string | null;
   updated_at: string;
 }
@@ -323,6 +348,9 @@ export interface RosterMemberItem extends GuildMemberCacheRow {
   applicationId: string | null;
   characterName: string | null;
   latestJob: BotJobRow | null;
+  strikeCount?: number;
+  warningCount?: number;
+  commendationCount?: number;
 }
 
 export interface PortalSettingsRow {
@@ -337,6 +365,7 @@ export interface PortalSettingsRow {
   faq_text: string | null;
   rules_version: string;
   rules_body: string;
+  divisions_json?: DivisionConfig[];
   updated_by: string | null;
   updated_by_username: string | null;
   updated_at: string;

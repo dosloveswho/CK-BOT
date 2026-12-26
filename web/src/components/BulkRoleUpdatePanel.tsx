@@ -19,8 +19,8 @@ interface BulkRoleUpdatePanelProps {
 }
 
 const EXAMPLE_JSON = `[
-  { "name": "Zaid", "role": "Senior", "reason": "Sync" },
-  { "name": "Marcus", "role": "Recruit", "reason": "Sync" }
+  { "name": "Zaid", "role": "Senior", "division": "Ajang-Ajang", "reason": "Sync" },
+  { "name": "Marcus", "division": "Lucky Nine", "reason": "Squad transfer" }
 ]`;
 
 function statusBadge(status: BulkRowStatus): { label: string; className: string } {
@@ -32,7 +32,7 @@ function statusBadge(status: BulkRowStatus): { label: string; className: string 
       };
     case "already_at_role":
       return {
-        label: "Same Role",
+        label: "No Change",
         className: "border-[#343b4a] bg-[#171a21] text-[#9aa3b2]",
       };
     case "display_only_role":
@@ -42,6 +42,7 @@ function statusBadge(status: BulkRowStatus): { label: string; className: string 
       };
     case "ambiguous_member":
     case "ambiguous_role":
+    case "ambiguous_division":
       return {
         label: "Ambiguous",
         className: "border-[#d99a2b]/45 bg-[#d99a2b]/15 text-[#ecc16b]",
@@ -197,7 +198,7 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
           <div>
             <h2 className="text-sm font-semibold text-[#f3f4f6]">Bulk Role Update (JSON)</h2>
             <p className="text-xs text-[#9aa3b2]">
-              Match by partial name or userId and partial role name or roleId — always previewed first.
+              Match by partial name/userId with role and/or division — always previewed first.
             </p>
           </div>
         </div>
@@ -212,7 +213,7 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
         <div className="space-y-4 border-t border-[#232732] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-[11px] text-[#697282]">
-              Accepts name/userId + role/roleName/roleId + optional reason (max 100 rows)
+              Accepts name/userId + role/roleName/roleId and/or division + optional reason (max 100 rows)
             </span>
             <div className="flex items-center gap-2">
               <input
@@ -322,7 +323,7 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
                   Ready: {previewSummary.ready}
                 </span>
                 <span className="rounded border border-[#343b4a] bg-[#171a21] px-2 py-1 text-[#9aa3b2]">
-                  Same Role: {previewSummary.alreadyAtRole}
+                  No Change: {previewSummary.alreadyAtRole}
                 </span>
                 <span className="rounded border border-[#d94f56]/35 bg-[#d94f56]/10 px-2 py-1 text-[#e6787d]">
                   Skipped: {previewSummary.skipped}
@@ -346,7 +347,11 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
                         <tr key={row.index} className="bg-[#0f1116]">
                           <td className="px-3 py-2 font-mono text-[11px] text-[#c9d1df]">
                             <div>{row.inputName || row.inputUserId || "—"}</div>
-                            <div className="text-[10px] text-[#697282]">{row.inputRole || "—"}</div>
+                            <div className="text-[10px] text-[#697282]">
+                              {[row.inputRole, row.inputDivision ? `Div: ${row.inputDivision}` : null]
+                                .filter(Boolean)
+                                .join(" · ") || "—"}
+                            </div>
                           </td>
                           <td className="px-3 py-2 text-[#f3f4f6]">
                             {row.matchedDisplayName ? (

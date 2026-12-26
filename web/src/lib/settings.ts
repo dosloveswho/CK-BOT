@@ -14,6 +14,7 @@ export const DEFAULT_PORTAL_SETTINGS: PortalSettingsRow = {
   faq_text: null,
   rules_version: "v1.0",
   rules_body: "",
+  divisions_json: [],
   updated_by: null,
   updated_by_username: null,
   updated_at: new Date(0).toISOString(),
@@ -30,7 +31,12 @@ export async function getPortalSettings(): Promise<PortalSettingsRow> {
       .maybeSingle();
 
     if (error || !data) return DEFAULT_PORTAL_SETTINGS;
-    return data as PortalSettingsRow;
+    const row = data as PortalSettingsRow;
+    return {
+      ...DEFAULT_PORTAL_SETTINGS,
+      ...row,
+      divisions_json: Array.isArray(row.divisions_json) ? row.divisions_json : [],
+    };
   } catch {
     return DEFAULT_PORTAL_SETTINGS;
   }

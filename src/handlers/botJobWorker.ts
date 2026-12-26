@@ -17,7 +17,8 @@ import { RoleRequestsRepo } from "../db/roleRequestsRepo";
 import { ApplicationRow, BotJobRow } from "../types";
 import { buildLogEmbed, COLORS, formatAgreementVersion, formatStatusBadge } from "../utils/embeds";
 import { logError, logInfo, logWarn, postToLogChannel } from "../utils/logger";
-import { handleMemberCacheUpdate } from "./memberRosterSync";
+import { handleMemberCacheUpdate, syncGuildMembersCache } from "./memberRosterSync";
+import { syncGuildRolesCache } from "./roleCacheSync";
 import { escapeMarkdownAndLinks, normalizeInput, sanitizeChannelNameFragment, truncateSafe } from "../utils/sanitize";
 
 const MAX_CLAIM_BATCH = 5;
@@ -752,6 +753,124 @@ async function handleDirectCkSync(client: Client, job: BotJobRow): Promise<void>
   await BotJobsRepo.complete(job.id, { last_error: warnings.length > 0 ? warnings.join(" ") : null });
 }
 
+async function handleForceRosterSync(client: Client, job: BotJobRow): Promise<void> {
+  const guild = await client.guilds.fetch(config.DISCORD_GUILD_ID);
+  await syncGuildRolesCache(guild);
+  await syncGuildMembersCache(guild);
+  await BotJobsRepo.complete(job.id, { last_error: null });
+}
+
+async function handleDisciplineDm(client: Client, job: BotJobRow): Promise<void> {
+  const payload = job.payload ?? {};
+  const userId = getString(payload.user_id);
+  const recordType = getString(payload.record_type) ?? "WARNING";
+  const reason = getString(payload.reason) ?? "No reason provided.";
+  const staffId = getString(payload.staff_id);
+  const sendDm = payload.send_dm !== false;
+
+  if (!userId || !SNOWFLAKE_RE.test(userId)) {
+    await BotJobsRepo.fail(job.id, "Missing or invalid user_id in DISCIPLINE_DM payload.", false);
+    return;
+  }
+
+  const label =
+    recordType === "STRIKE"
+      ? "Strike"
+      : recordType === "COMMENDATION"
+        ? "Commendation"
+        : "Warning";
+  const color =
+    recordType === "STRIKE"
+      ? COLORS.rejected
+      : recordType === "COMMENDATION"
+        ? COLORS.approved
+        : COLORS.pending;
+
+  const warnings: string[] = [];
+  if (sendDm) {
+    const dmText =
+      recordType === "COMMENDATION"
+        ? `You received a faction **Commendation**!\nNote: ${escapeMarkdownAndLinks(reason)}`
+        : `You received a faction **${label}**.\nReason: ${escapeMarkdownAndLinks(reason)}`;
+    const dmWarning = await sendUserDmSafe(client, userId, dmText);
+    if (dmWarning) warnings.push(dmWarning);
+  }
+
+  await postToLogChannel(
+    client,
+    buildLogEmbed(
+      `Member ${label} Issued`,
+      {
+        Member: `<@${userId}>`,
+        Type: label,
+        "Issued By": staffId && SNOWFLAKE_RE.test(staffId) ? `<@${staffId}>` : "Staff",
+        Reason: escapeMarkdownAndLinks(reason),
+        ...(warnings.length > 0 ? { Warnings: warnings.join(" ") } : {}),
+      },
+      color,
+    ),
+  );
+
+  await BotJobsRepo.complete(job.id, { last_error: warnings.length > 0 ? warnings.join(" ") : null });
+}
+
+async function handleDivisionRoleSync(client: Client, job: BotJobRow): Promise<void> {
+  const payload = job.payload ?? {};
+  const userId = getString(payload.user_id);
+  const newRoleId = getString(payload.new_role_id);
+  const removeRoleIdsRaw = Array.isArray(payload.remove_role_ids) ? payload.remove_role_ids : [];
+  const removeRoleIds = removeRoleIdsRaw.filter(
+    (id): id is string => typeof id === "string" && SNOWFLAKE_RE.test(id) && id !== newRoleId,
+  );
+  const divisionName = getString(payload.division_name) ?? "None";
+  const protectedSet = new Set([...config.DISPLAY_ONLY_ROLE_IDS, ...config.APPROVED_ROLE_IDS]);
+
+  if (!userId || !SNOWFLAKE_RE.test(userId)) {
+    await BotJobsRepo.fail(job.id, "Missing or invalid user_id in DIVISION_ROLE_SYNC payload.", false);
+    return;
+  }
+
+  const memberResult = await fetchGuildMemberFresh(client, userId);
+  if (!memberResult.ok) {
+    if (memberResult.kind === "not_found") {
+      await BotJobsRepo.fail(job.id, "Member is no longer in the Discord server.", false);
+    } else {
+      await BotJobsRepo.fail(job.id, `Failed to fetch member: ${memberResult.error}`, true);
+    }
+    return;
+  }
+
+  const member = memberResult.member;
+  const warnings: string[] = [];
+
+  for (const oldId of removeRoleIds) {
+    if (protectedSet.has(oldId)) continue;
+    if (!member.roles.cache.has(oldId)) continue;
+    try {
+      await member.roles.remove(oldId, `Division updated to ${divisionName} via web portal`);
+    } catch (err) {
+      logWarn("Failed to remove old division role", {
+        jobId: job.id,
+        userId,
+        oldId,
+        code: getDiscordErrorCode(err),
+      });
+      warnings.push(`Could not remove previous division role (${oldId}).`);
+    }
+  }
+
+  if (newRoleId && SNOWFLAKE_RE.test(newRoleId) && !protectedSet.has(newRoleId)) {
+    const role = await member.guild.roles.fetch(newRoleId).catch(() => null);
+    if (!role || role.id === member.guild.id || role.managed || !role.editable) {
+      warnings.push(`Could not assign division role (${newRoleId}); check hierarchy/permissions.`);
+    } else if (!member.roles.cache.has(newRoleId)) {
+      await member.roles.add(newRoleId, `Division set to ${divisionName} via web portal`);
+    }
+  }
+
+  await BotJobsRepo.complete(job.id, { last_error: warnings.length > 0 ? warnings.join(" ") : null });
+}
+
 async function processJob(client: Client, job: BotJobRow): Promise<void> {
   try {
     switch (job.job_type) {
@@ -779,6 +898,15 @@ async function processJob(client: Client, job: BotJobRow): Promise<void> {
         return;
       case "DIRECT_CK_SYNC":
         await handleDirectCkSync(client, job);
+        return;
+      case "FORCE_ROSTER_SYNC":
+        await handleForceRosterSync(client, job);
+        return;
+      case "DISCIPLINE_DM":
+        await handleDisciplineDm(client, job);
+        return;
+      case "DIVISION_ROLE_SYNC":
+        await handleDivisionRoleSync(client, job);
         return;
       default:
         await BotJobsRepo.fail(job.id, `Unknown job_type: ${String(job.job_type)}`, false);

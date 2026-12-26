@@ -11,7 +11,7 @@ export async function GET() {
   try {
     const settings = await getPortalSettings();
     if (!settings.public_roster_enabled) {
-      return jsonOk({ enabled: false, members: [], roles: [] });
+      return jsonOk({ enabled: false, members: [], roles: [], divisions: [] });
     }
 
     const env = getEnv();
@@ -21,7 +21,7 @@ export async function GET() {
     const [membersRes, rolesRes] = await Promise.all([
       supabase
         .from("guild_members_cache")
-        .select("user_id,username,global_name,nickname,avatar,highest_role_id,highest_role_name,joined_at")
+        .select("user_id,username,global_name,nickname,avatar,highest_role_id,highest_role_name,division,joined_at")
         .not("highest_role_id", "is", null)
         .order("joined_at", { ascending: true }),
       supabase
@@ -31,13 +31,18 @@ export async function GET() {
     ]);
 
     if (membersRes.error || rolesRes.error) {
-      return jsonOk({ enabled: true, members: [], roles: [] });
+      return jsonOk({ enabled: true, members: [], roles: [], divisions: [] });
     }
 
     const roles = ((rolesRes.data ?? []) as GuildRoleCacheRow[]).filter((r) =>
       !r.allowlisted ? true : allowlistSet.size === 0 ? true : allowlistSet.has(r.role_id),
     );
     const posMap = new Map(roles.map((r) => [r.role_id, r.position]));
+    const publicDivisions = (Array.isArray(settings.divisions_json) ? settings.divisions_json : []).map((d) => ({
+      id: d.id,
+      name: d.name,
+      color: d.color,
+    }));
 
     const members = ((membersRes.data ?? []) as GuildMemberCacheRow[])
       .map((m) => ({
@@ -46,6 +51,7 @@ export async function GET() {
         avatarUrl: buildDiscordAvatarUrl(m.user_id, m.avatar),
         roleId: m.highest_role_id,
         roleName: m.highest_role_name,
+        division: m.division ?? null,
         joinedAt: m.joined_at,
       }))
       .sort((a, b) => {
@@ -55,7 +61,7 @@ export async function GET() {
         return a.displayName.localeCompare(b.displayName);
       });
 
-    return jsonOk({ enabled: true, members, roles });
+    return jsonOk({ enabled: true, members, roles, divisions: publicDivisions });
   } catch (err) {
     return jsonError(err, "Failed to load public roster.");
   }

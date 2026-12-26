@@ -18,7 +18,13 @@ export default async function PublicRosterPage() {
   const user = session ? toSessionUser(session) : null;
   const factionName = getPublicFactionName();
 
-  let grouped: Array<{ role: GuildRoleCacheRow; members: Array<{ id: string; name: string; avatarUrl: string }> }> = [];
+  let grouped: Array<{
+    role: GuildRoleCacheRow;
+    members: Array<{ id: string; name: string; avatarUrl: string; division: string | null }>;
+  }> = [];
+  const divisionColorMap = new Map(
+    (Array.isArray(settings.divisions_json) ? settings.divisions_json : []).map((d) => [d.name, d.color]),
+  );
 
   if (settings.public_roster_enabled) {
     try {
@@ -28,7 +34,7 @@ export default async function PublicRosterPage() {
       const [membersRes, rolesRes] = await Promise.all([
         supabase
           .from("guild_members_cache")
-          .select("user_id,username,global_name,nickname,avatar,highest_role_id")
+          .select("user_id,username,global_name,nickname,avatar,highest_role_id,division")
           .not("highest_role_id", "is", null),
         supabase
           .from("guild_roles_cache")
@@ -47,6 +53,7 @@ export default async function PublicRosterPage() {
             id: m.user_id,
             name: m.nickname || m.global_name || m.username,
             avatarUrl: buildDiscordAvatarUrl(m.user_id, m.avatar),
+            division: m.division ?? null,
           }))
           .sort((a, b) => a.name.localeCompare(b.name)),
       }));
@@ -117,7 +124,18 @@ export default async function PublicRosterPage() {
                           unoptimized
                           className="h-7 w-7 rounded-full border border-[#232732] object-cover"
                         />
-                        <span className="truncate text-xs font-medium text-[#f3f4f6]">{m.name}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-medium text-[#f3f4f6]">{m.name}</div>
+                          {m.division ? (
+                            <div className="mt-0.5 inline-flex items-center gap-1 font-mono text-[10px] text-[#9aa3b2]">
+                              <span
+                                className="h-1.5 w-1.5 rounded-full"
+                                style={{ backgroundColor: divisionColorMap.get(m.division) ?? "#697282" }}
+                              />
+                              <span className="truncate">{m.division}</span>
+                            </div>
+                          ) : null}
+                        </div>
                       </div>
                     ))}
                   </div>

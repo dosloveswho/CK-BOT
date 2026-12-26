@@ -1,10 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, Save, ShieldAlert } from "lucide-react";
-import type { ApiErrorResponse, PortalSettingsRow, SessionUser } from "@/lib/types";
+import { AlertCircle, CheckCircle2, Loader2, Plus, Save, ShieldAlert, Trash2 } from "lucide-react";
+import type { ApiErrorResponse, DivisionConfig, PortalSettingsRow, SessionUser } from "@/lib/types";
 import { DiscordMark } from "./DiscordMark";
 import { StaffTabs } from "./StaffTabs";
+
+function slugifyDivisionId(name: string, index: number): string {
+  const base = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32);
+  return base || `div-${index + 1}`;
+}
 
 export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser | null }) {
   const [user, setUser] = useState<SessionUser | null>(initialUser);
@@ -56,6 +65,13 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
     setError(null);
     setSuccess(null);
     try {
+      const divisionsPayload: DivisionConfig[] = (form.divisions_json ?? []).map((d, idx) => ({
+        id: d.id.trim() || slugifyDivisionId(d.name, idx),
+        name: d.name.trim(),
+        color: d.color.trim() || "#d99a2b",
+        discordRoleId: d.discordRoleId?.trim() || null,
+      }));
+
       const res = await fetch("/api/staff/settings", {
         method: "PATCH",
         credentials: "same-origin",
@@ -71,6 +87,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
           faq_text: form.faq_text || null,
           rules_version: form.rules_version,
           rules_body: form.rules_body,
+          divisions_json: divisionsPayload,
         }),
       });
       if (!res.ok) {
@@ -282,6 +299,108 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                 className="dossier-input text-xs"
               />
             </div>
+          </section>
+
+          {/* Divisions / Squads */}
+          <section className="dossier-card space-y-4 p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[#f3f4f6]">Divisions / Squads</h2>
+                <p className="text-xs text-[#9aa3b2]">
+                  Create squads for your roster. Discord Role ID is optional (if set, the bot syncs it automatically).
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={(form.divisions_json ?? []).length >= 25}
+                onClick={() => {
+                  const list = form.divisions_json ?? [];
+                  const nextIdx = list.length + 1;
+                  setForm({
+                    ...form,
+                    divisions_json: [
+                      ...list,
+                      {
+                        id: `division-${nextIdx}-${Date.now().toString(36).slice(-4)}`,
+                        name: "",
+                        color: "#d99a2b",
+                        discordRoleId: null,
+                      },
+                    ],
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#171a21] px-3 py-1.5 text-xs font-medium text-[#f3f4f6] hover:bg-[#1e222b] disabled:opacity-45"
+              >
+                <Plus className="h-3.5 w-3.5 text-[#d99a2b]" />
+                <span>Add Division</span>
+              </button>
+            </div>
+
+            {(form.divisions_json ?? []).length === 0 ? (
+              <p className="rounded-lg border border-[#232732] bg-[#171a21]/40 py-5 text-center text-xs text-[#697282]">
+                No divisions configured yet. Click &ldquo;Add Division&rdquo; to create your first squad.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {(form.divisions_json ?? []).map((div, idx) => (
+                  <div
+                    key={div.id || idx}
+                    className="grid gap-2.5 rounded-lg border border-[#232732] bg-[#171a21]/50 p-3 sm:grid-cols-[1fr_auto_1fr_auto] sm:items-center"
+                  >
+                    <input
+                      type="text"
+                      value={div.name}
+                      onChange={(e) => {
+                        const next = [...(form.divisions_json ?? [])];
+                        next[idx] = { ...div, name: e.target.value };
+                        setForm({ ...form, divisions_json: next });
+                      }}
+                      maxLength={40}
+                      placeholder="Division name (e.g. Ajang-Ajang)"
+                      aria-label={`Division ${idx + 1} name`}
+                      className="dossier-input py-1.5 text-xs"
+                    />
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={/^#[0-9a-fA-F]{6}$/.test(div.color) ? div.color : "#d99a2b"}
+                        onChange={(e) => {
+                          const next = [...(form.divisions_json ?? [])];
+                          next[idx] = { ...div, color: e.target.value };
+                          setForm({ ...form, divisions_json: next });
+                        }}
+                        aria-label={`Division ${idx + 1} color`}
+                        className="h-8 w-10 cursor-pointer rounded border border-[#232732] bg-[#111318] p-0.5"
+                      />
+                      <span className="font-mono text-[11px] text-[#9aa3b2]">{div.color}</span>
+                    </div>
+                    <input
+                      type="text"
+                      value={div.discordRoleId ?? ""}
+                      onChange={(e) => {
+                        const next = [...(form.divisions_json ?? [])];
+                        next[idx] = { ...div, discordRoleId: e.target.value || null };
+                        setForm({ ...form, divisions_json: next });
+                      }}
+                      placeholder="Discord Role ID (optional)"
+                      aria-label={`Division ${idx + 1} Discord Role ID`}
+                      className="dossier-input py-1.5 font-mono text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = (form.divisions_json ?? []).filter((_, i) => i !== idx);
+                        setForm({ ...form, divisions_json: next });
+                      }}
+                      aria-label={`Remove division ${div.name || idx + 1}`}
+                      className="inline-flex items-center justify-center rounded-lg border border-[#232732] p-2 text-[#697282] hover:border-[#d94f56]/40 hover:bg-[#d94f56]/10 hover:text-[#e6787d]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
           {/* Rules & Acknowledgments */}

@@ -47,6 +47,12 @@ export function formatJobTypeLabel(jobType: BotJobType): string {
       return "Direct Rank Sync";
     case "DIRECT_CK_SYNC":
       return "Direct CK Sync";
+    case "FORCE_ROSTER_SYNC":
+      return "Roster Sync";
+    case "DISCIPLINE_DM":
+      return "Discipline DM";
+    case "DIVISION_ROLE_SYNC":
+      return "Division Sync";
     default:
       return String(jobType);
   }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { resolveBulkRoleEntries, type MatchableMember } from "@/lib/bulkRoleMatch";
-import { getEnv } from "@/lib/env";
+import { getEnv, SNOWFLAKE_RE } from "@/lib/env";
 import {
   assertSameOrigin,
   enforceRateLimit,
@@ -10,6 +10,7 @@ import {
   jsonOk,
   parseJsonBody,
 } from "@/lib/security";
+import { getPortalSettings } from "@/lib/settings";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type { GuildMemberCacheRow, GuildRoleCacheRow } from "@/lib/types";
 
@@ -23,6 +24,7 @@ const bulkEntrySchema = z.object({
   roleId: z.string().nullable().optional(),
   roleName: z.string().nullable().optional(),
   role: z.string().nullable().optional(),
+  division: z.string().nullable().optional(),
   reason: z.string().nullable().optional(),
 });
 
@@ -42,11 +44,15 @@ export async function POST(request: Request) {
     enforceRateLimit(`staff-bulk-role:${session.userId}`, isApply ? 5 : 20, 60_000);
 
     const env = getEnv();
-    if (env.APPROVED_ROLE_IDS.length === 0) {
+    const settings = await getPortalSettings();
+    const configuredDivisions = Array.isArray(settings.divisions_json) ? settings.divisions_json : [];
+    const hasDivisionEntry = body.entries.some((e) => typeof e.division === "string" && e.division.trim().length > 0);
+    if (env.APPROVED_ROLE_IDS.length === 0 && !hasDivisionEntry) {
       throw new HttpError(403, "APPROVED_ROLES_UNCONFIGURED", "No roles are configured in APPROVED_ROLE_IDS.");
     }
 
     const allowlistSet = new Set(env.APPROVED_ROLE_IDS);
+    const protectedSet = new Set([...env.APPROVED_ROLE_IDS, ...env.DISPLAY_ONLY_ROLE_IDS]);
     const supabase = getSupabaseAdmin();
 
     const allMembers: GuildMemberCacheRow[] = [];
@@ -106,13 +112,20 @@ export async function POST(request: Request) {
         nickname: m.nickname,
         highest_role_id: m.highest_role_id,
         highest_role_name: m.highest_role_name,
+        division: m.division ?? null,
         character_name: null,
         application_id: app?.id ?? null,
         assigned_role_id: app?.assigned_role_id ?? null,
       };
     });
 
-    const rows = resolveBulkRoleEntries(body.entries, matchableMembers, allowlistedRoles, displayOnlyRoles);
+    const rows = resolveBulkRoleEntries(
+      body.entries,
+      matchableMembers,
+      allowlistedRoles,
+      displayOnlyRoles,
+      configuredDivisions,
+    );
     const readyRows = rows.filter((r) => r.status === "ready");
     const alreadyRows = rows.filter((r) => r.status === "already_at_role");
     const skippedRows = rows.filter((r) => r.status !== "ready" && r.status !== "already_at_role");
@@ -135,8 +148,11 @@ export async function POST(request: Request) {
       throw new HttpError(400, "NO_READY_ROWS", "No valid entries are ready to update.");
     }
 
+    const roleUpdateRows = readyRows.filter((r) => r.roleChanged && r.targetRoleId);
+    const divisionUpdateRows = readyRows.filter((r) => r.divisionChanged && r.matchedUserId);
+
     // Queue all ready DIRECT_ROLE_SYNC jobs in one batch insert.
-    const jobsToInsert = readyRows.map((row) => ({
+    const roleJobsToInsert = roleUpdateRows.map((row) => ({
       application_id: row.applicationId,
       role_request_id: null,
       job_type: "DIRECT_ROLE_SYNC",
@@ -157,13 +173,66 @@ export async function POST(request: Request) {
       },
     }));
 
-    const { error: jobErr } = await supabase.from("bot_jobs").insert(jobsToInsert);
-    if (jobErr) {
-      throw new Error(`BULK_JOBS_INSERT_FAILED:${jobErr.code ?? "unknown"}`);
+    // Update guild_members_cache.division and prepare DIVISION_ROLE_SYNC jobs when mapped to non-protected Discord roles.
+    const allDivRoleIds = Array.from(
+      new Set(
+        configuredDivisions
+          .map((d) => d.discordRoleId?.trim() || "")
+          .filter((id) => id.length > 0 && SNOWFLAKE_RE.test(id) && !protectedSet.has(id)),
+      ),
+    );
+    const divJobsToInsert: Array<Record<string, unknown>> = [];
+    if (divisionUpdateRows.length > 0) {
+      const divResults = await Promise.all(
+        divisionUpdateRows.map((row) =>
+          supabase
+            .from("guild_members_cache")
+            .update({ division: row.targetDivision })
+            .eq("user_id", row.matchedUserId!),
+        ),
+      );
+      const firstErr = divResults.find((res) => res.error)?.error;
+      if (firstErr) {
+        throw new Error(`BULK_DIVISION_UPDATE_FAILED:${firstErr.code ?? "unknown"}`);
+      }
+      for (const row of divisionUpdateRows) {
+        const safeNewRoleId =
+          row.targetDivisionRoleId &&
+          SNOWFLAKE_RE.test(row.targetDivisionRoleId) &&
+          !protectedSet.has(row.targetDivisionRoleId)
+            ? row.targetDivisionRoleId
+            : null;
+        const removeRoleIds = allDivRoleIds.filter((id) => id !== safeNewRoleId);
+        if (safeNewRoleId !== null || removeRoleIds.length > 0) {
+          divJobsToInsert.push({
+            application_id: null,
+            role_request_id: null,
+            job_type: "DIVISION_ROLE_SYNC",
+            status: "PENDING",
+            requested_by: session.userId,
+            payload: {
+              user_id: row.matchedUserId,
+              division_name: row.targetDivision ?? "None",
+              new_role_id: safeNewRoleId,
+              remove_role_ids: removeRoleIds,
+              staff_id: session.userId,
+              staff_username: session.username,
+            },
+          });
+        }
+      }
+    }
+
+    const jobsToInsert = [...roleJobsToInsert, ...divJobsToInsert];
+    if (jobsToInsert.length > 0) {
+      const { error: jobErr } = await supabase.from("bot_jobs").insert(jobsToInsert);
+      if (jobErr) {
+        throw new Error(`BULK_JOBS_INSERT_FAILED:${jobErr.code ?? "unknown"}`);
+      }
     }
 
     // Update approved application assigned_role_id & record PROMOTED audit entries (best-effort parallel).
-    const appUpdateRows = readyRows.filter((r) => r.applicationId && r.targetRoleId);
+    const appUpdateRows = roleUpdateRows.filter((r) => r.applicationId && r.targetRoleId);
     if (appUpdateRows.length > 0) {
       await Promise.all(
         appUpdateRows.map((r) =>

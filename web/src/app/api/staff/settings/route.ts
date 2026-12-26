@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
+import { SNOWFLAKE_RE } from "@/lib/env";
 import {
   assertSameOrigin,
   enforceRateLimit,
@@ -11,6 +12,26 @@ import { getPortalSettings, isSafeHttpsUrl } from "@/lib/settings";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
+
+const divisionSchema = z.object({
+  id: z
+    .string()
+    .trim()
+    .min(1, "Division ID is required.")
+    .max(40)
+    .regex(/^[a-z0-9][a-z0-9-_]*$/i, "Division ID may only contain letters, numbers, dashes, and underscores."),
+  name: z.string().trim().min(1, "Division name is required.").max(40, "Division name max 40 characters."),
+  color: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/, "Color must be a 6-digit hex code (e.g. #d99a2b)."),
+  discordRoleId: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((v) => (v && v.trim().length > 0 ? v.trim() : null))
+    .refine((v) => v === null || SNOWFLAKE_RE.test(v), "Discord Role ID must be a 17–20 digit snowflake."),
+});
 
 const updateSettingsSchema = z.object({
   recruitment_open: z.boolean().optional(),
@@ -36,6 +57,18 @@ const updateSettingsSchema = z.object({
     .transform((v) => (v && v.trim().length > 0 ? v.trim().slice(0, 4000) : null)),
   rules_version: z.string().trim().min(1).max(32).optional(),
   rules_body: z.string().max(12_000).optional(),
+  divisions_json: z
+    .array(divisionSchema)
+    .max(25, "Maximum 25 divisions.")
+    .refine(
+      (list) => new Set(list.map((d) => d.id.toLowerCase())).size === list.length,
+      "Division IDs must be unique.",
+    )
+    .refine(
+      (list) => new Set(list.map((d) => d.name.toLowerCase())).size === list.length,
+      "Division names must be unique.",
+    )
+    .optional(),
 });
 
 export async function GET(request: Request) {
@@ -76,7 +109,11 @@ export async function PATCH(request: Request) {
       throw new Error(`UPDATE_SETTINGS_FAILED:${error.code ?? "unknown"}`);
     }
 
-    const response = jsonOk({ settings: data });
+    const normalized = {
+      ...data,
+      divisions_json: Array.isArray(data?.divisions_json) ? data.divisions_json : [],
+    };
+    const response = jsonOk({ settings: normalized });
     return applyRefreshedSessionCookie(response, session, refreshed);
   } catch (err) {
     return jsonError(err, "Failed to save settings.");

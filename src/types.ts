@@ -151,7 +151,10 @@ export type BotJobType =
   | "ROLE_REQUEST_NOTIFY"
   | "ROLE_CHANGE_SYNC"
   | "DIRECT_ROLE_SYNC"
-  | "DIRECT_CK_SYNC";
+  | "DIRECT_CK_SYNC"
+  | "FORCE_ROSTER_SYNC"
+  | "DISCIPLINE_DM"
+  | "DIVISION_ROLE_SYNC";
 export type BotJobStatus = "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
 export type RoleRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
 
