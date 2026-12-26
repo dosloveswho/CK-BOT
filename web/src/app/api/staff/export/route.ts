@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireStaff } from "@/lib/auth";
+import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { jsonError } from "@/lib/security";
 import { csvEscapeCell } from "@/lib/settings";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    await requireStaff(request, { forceRefreshRoles: true });
+    const { session, refreshed } = await requireStaff(request, { forceRefreshRoles: false });
     const supabase = getSupabaseAdmin();
 
     const { data, error } = await supabase
@@ -56,7 +56,7 @@ export async function GET(request: Request) {
     }
 
     const dateStamp = new Date().toISOString().slice(0, 10);
-    return new NextResponse(lines.join("\r\n"), {
+    const response = new NextResponse(lines.join("\r\n"), {
       status: 200,
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
@@ -64,6 +64,7 @@ export async function GET(request: Request) {
         "Cache-Control": "no-store",
       },
     });
+    return applyRefreshedSessionCookie(response, session, refreshed);
   } catch (err) {
     return jsonError(err, "Failed to export CSV.");
   }
