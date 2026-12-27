@@ -13,9 +13,19 @@ import type { SessionUser } from "./types";
 
 export const SESSION_COOKIE_NAME = "fp_session";
 export const OAUTH_STATE_COOKIE_NAME = "fp_oauth_state";
-export const ROLE_CACHE_TTL_MS = 180_000; // 3 minutes for read-only routes; mutations always pass forceRefreshRoles: true
+export const ROLE_CACHE_TTL_MS = 180_000; // 3 minutes for read-only routes
+const FORCE_REFRESH_MIN_GAP_MS = 30_000; // Avoid Discord 429 storms on rapid back-to-back staff actions
+const TRANSIENT_FALLBACK_MAX_AGE_MS = 10 * 60_000; // Only honor recent encrypted session on 429/5xx (never 401/404)
 const SESSION_MAX_TTL_SEC = 24 * 60 * 60; // 24 hours
 const OAUTH_STATE_TTL_SEC = 10 * 60; // 10 minutes
+
+const inFlightRoleRefreshes = new Map<
+  string,
+  Promise<
+    | { ok: true; session: EncryptedSessionPayload; degraded?: boolean }
+    | { ok: false; status: 401 | 503; code: string; message: string }
+  >
+>();
 
 export interface EncryptedSessionPayload {
   userId: string;
@@ -210,39 +220,66 @@ export function isRoleCacheStale(payload: EncryptedSessionPayload): boolean {
 export async function refreshSessionRoles(
   payload: EncryptedSessionPayload,
 ): Promise<
-  | { ok: true; session: EncryptedSessionPayload }
+  | { ok: true; session: EncryptedSessionPayload; degraded?: boolean }
   | { ok: false; status: 401 | 503; code: string; message: string }
 > {
-  const memberRes = await fetchGuildMember(payload.accessToken);
-  if (!memberRes.ok) {
-    if (memberRes.status === 401) {
-      return {
-        ok: false,
-        status: 401,
-        code: "DISCORD_TOKEN_EXPIRED",
-        message: "Your Discord session expired. Please sign in again.",
-      };
-    }
-    return {
-      ok: false,
-      status: 503,
-      code: "DISCORD_UNAVAILABLE",
-      message: "Could not verify your Discord roles right now. Please try again.",
-    };
+  // Coalesce concurrent refreshes per user within the same isolate so simultaneous page fetches
+  // (e.g. badge + queue + metrics) hit Discord once instead of tripping 429 rate limits.
+  const existing = inFlightRoleRefreshes.get(payload.userId);
+  if (existing) {
+    return existing;
   }
 
-  const isStaff = memberRes.isMember ? evaluateStaffRoles(memberRes.roles) : false;
-  const hasFactionRole = memberRes.isMember ? evaluateFactionRole(memberRes.roles) : false;
-  return {
-    ok: true,
-    session: {
-      ...payload,
-      isGuildMember: memberRes.isMember,
-      isStaff,
-      hasFactionRole,
-      rolesCheckedAt: Date.now(),
-    },
-  };
+  const promise = (async () => {
+    const memberRes = await fetchGuildMember(payload.accessToken);
+    if (!memberRes.ok) {
+      if (memberRes.status === 401) {
+        return {
+          ok: false as const,
+          status: 401 as const,
+          code: "DISCORD_TOKEN_EXPIRED",
+          message: "Your Discord session expired. Please sign in again.",
+        };
+      }
+
+      // On transient Discord 429/5xx/timeout, fall back only to a recently verified encrypted
+      // session cookie without extending rolesCheckedAt. Still fails closed on >10m stale sessions.
+      const sessionAgeMs = Date.now() - payload.rolesCheckedAt;
+      if (memberRes.retryable && sessionAgeMs >= 0 && sessionAgeMs <= TRANSIENT_FALLBACK_MAX_AGE_MS) {
+        console.warn(`[auth] Discord transient failure (status=${memberRes.status}); using recent verified session (age=${Math.round(sessionAgeMs / 1000)}s)`);
+        return { ok: true as const, session: payload, degraded: true };
+      }
+
+      return {
+        ok: false as const,
+        status: 503 as const,
+        code: "DISCORD_UNAVAILABLE",
+        message: "Could not verify your Discord roles right now. Please try again.",
+      };
+    }
+
+    const isStaff = memberRes.isMember ? evaluateStaffRoles(memberRes.roles) : false;
+    const hasFactionRole = memberRes.isMember ? evaluateFactionRole(memberRes.roles) : false;
+    return {
+      ok: true as const,
+      session: {
+        ...payload,
+        isGuildMember: memberRes.isMember,
+        isStaff,
+        hasFactionRole,
+        rolesCheckedAt: Date.now(),
+      },
+    };
+  })();
+
+  inFlightRoleRefreshes.set(payload.userId, promise);
+  try {
+    return await promise;
+  } finally {
+    if (inFlightRoleRefreshes.get(payload.userId) === promise) {
+      inFlightRoleRefreshes.delete(payload.userId);
+    }
+  }
 }
 
 export function applyRefreshedSessionCookie(
@@ -276,8 +313,10 @@ export async function requireGuildMember(
     if (!refreshResult.ok) {
       throw new HttpError(refreshResult.status, refreshResult.code, refreshResult.message);
     }
-    session = refreshResult.session;
-    refreshed = true;
+    if (!refreshResult.degraded) {
+      session = refreshResult.session;
+      refreshed = true;
+    }
   }
 
   if (!session.isGuildMember) {
@@ -304,12 +343,17 @@ export async function requireStaff(
   let refreshed = false;
 
   if (options?.forceRefreshRoles || isRoleCacheStale(session)) {
-    const refreshResult = await refreshSessionRoles(session);
-    if (!refreshResult.ok) {
-      throw new HttpError(refreshResult.status, refreshResult.code, refreshResult.message);
+    const recentlyVerified = Date.now() - session.rolesCheckedAt <= FORCE_REFRESH_MIN_GAP_MS;
+    if (!options?.forceRefreshRoles || !recentlyVerified) {
+      const refreshResult = await refreshSessionRoles(session);
+      if (!refreshResult.ok) {
+        throw new HttpError(refreshResult.status, refreshResult.code, refreshResult.message);
+      }
+      if (!refreshResult.degraded) {
+        session = refreshResult.session;
+        refreshed = true;
+      }
     }
-    session = refreshResult.session;
-    refreshed = true;
   }
 
   if (!session.isGuildMember) {

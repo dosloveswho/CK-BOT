@@ -119,8 +119,23 @@ export async function fetchDiscordUser(accessToken: string): Promise<DiscordUser
   };
 }
 
+function parseRetryAfterMs(header: string | null, attempt: number): number {
+  if (header) {
+    const seconds = Number(header.trim());
+    if (Number.isFinite(seconds) && seconds > 0) {
+      return Math.min(2_500, Math.max(250, Math.ceil(seconds * 1000)));
+    }
+  }
+  return Math.min(1_500, 400 * (attempt + 1));
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /**
  * Fetches the authenticated user's guild member record via their OAuth2 `guilds.members.read` token.
+ * Retries transient 429/5xx/network errors (honoring Discord Retry-After up to 2.5s).
  * Zero bot token (`DISCORD_TOKEN`) is used in Vercel.
  */
 export async function fetchGuildMember(
@@ -132,42 +147,65 @@ export async function fetchGuildMember(
     return { ok: false, status: 400, retryable: false };
   }
 
-  try {
-    const response = await fetch(
-      `${DISCORD_API_BASE}/users/@me/guilds/${targetGuildId}/member`,
-      {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          Accept: "application/json",
+  const MAX_ATTEMPTS = 3;
+  let lastStatus = 503;
+
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    try {
+      const response = await fetch(
+        `${DISCORD_API_BASE}/users/@me/guilds/${targetGuildId}/member`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            Accept: "application/json",
+          },
+          cache: "no-store",
+          signal: AbortSignal.timeout(DISCORD_FETCH_TIMEOUT_MS),
         },
-        cache: "no-store",
-        signal: AbortSignal.timeout(DISCORD_FETCH_TIMEOUT_MS),
-      },
-    );
+      );
 
-    if (response.status === 404) {
-      return { ok: true, isMember: false, roles: [], nick: null };
+      if (response.status === 404) {
+        return { ok: true, isMember: false, roles: [], nick: null };
+      }
+
+      if (response.status === 401) {
+        return { ok: false, status: 401, retryable: false };
+      }
+
+      if (response.ok) {
+        const parsed = discordGuildMemberSchema.parse(await response.json());
+        return {
+          ok: true,
+          isMember: true,
+          roles: parsed.roles,
+          nick: parsed.nick ?? null,
+        };
+      }
+
+      lastStatus = response.status;
+      const retryable = response.status === 429 || response.status >= 500;
+      const retryAfterHeader = response.headers.get("retry-after");
+      console.warn(`[discord] fetchGuildMember non-OK (status=${response.status}, attempt=${attempt + 1})`);
+
+      if (retryable && attempt < MAX_ATTEMPTS - 1) {
+        await sleepMs(parseRetryAfterMs(retryAfterHeader, attempt));
+        continue;
+      }
+
+      return { ok: false, status: response.status, retryable };
+    } catch {
+      lastStatus = 503;
+      console.warn(`[discord] fetchGuildMember transient error (attempt=${attempt + 1})`);
+      if (attempt < MAX_ATTEMPTS - 1) {
+        await sleepMs(400 * (attempt + 1));
+        continue;
+      }
+      return { ok: false, status: 503, retryable: true };
     }
-
-    if (response.status === 401) {
-      return { ok: false, status: 401, retryable: false };
-    }
-
-    if (!response.ok) {
-      return { ok: false, status: response.status, retryable: response.status === 429 || response.status >= 500 };
-    }
-
-    const parsed = discordGuildMemberSchema.parse(await response.json());
-    return {
-      ok: true,
-      isMember: true,
-      roles: parsed.roles,
-      nick: parsed.nick ?? null,
-    };
-  } catch {
-    return { ok: false, status: 503, retryable: true };
   }
+
+  return { ok: false, status: lastStatus, retryable: true };
 }
 
 export function evaluateStaffRoles(roles: string[]): boolean {
