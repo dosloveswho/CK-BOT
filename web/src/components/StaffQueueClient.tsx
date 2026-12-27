@@ -265,41 +265,43 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
   const endIndex = data && data.total > 0 ? Math.min(data.total, data.page * data.pageSize) : 0;
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-            Administration · Live Queue
-          </p>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
-            Staff Review Queue
-          </h1>
-          <StaffTabs active="applications" />
-        </div>
+    <div className="space-y-4 sm:space-y-6">
+      <header>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
+              Administration · Live Queue
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
+              Staff Review Queue
+            </h1>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            href="/api/staff/export"
-            title="Exports up to 2,000 most recent applications across all statuses (ignores current filters)"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] sm:min-h-0"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Export CSV</span>
-          </a>
-          <button
-            type="button"
-            onClick={() => void fetchQueue({ silent: true, notify: true })}
-            disabled={refreshing || loading}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-0"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-            <span>Refresh</span>
-          </button>
+          <div className="flex items-center gap-2 sm:shrink-0">
+            <a
+              href="/api/staff/export"
+              title="Exports up to 2,000 most recent applications across all statuses (ignores current filters)"
+              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] sm:min-h-[36px] sm:flex-none"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Export CSV</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => void fetchQueue({ silent: true, notify: true })}
+              disabled={refreshing || loading}
+              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
+        <StaffTabs active="applications" />
       </header>
 
       {/* Clickable Summary Count Cards */}
-      <section aria-label="Queue totals" className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <section aria-label="Queue totals" className="grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">
         <CountCard
           label="Pending"
           value={counts?.PENDING}
@@ -354,28 +356,31 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
       </section>
 
       {metrics ? (
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <div className="dossier-card px-4 py-3">
+        <section
+          aria-label="Review metrics"
+          className="dossier-card grid grid-cols-2 divide-y divide-[#232732] sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+        >
+          <div className="px-3.5 py-2.5 sm:px-4 sm:py-3">
             <p className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-              Avg Review Time
+              Avg Review
             </p>
-            <p className="mt-1 font-mono text-lg font-semibold text-[#f3f4f6]">
+            <p className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#f3f4f6]">
               {metrics.avgReviewHours !== null ? `${metrics.avgReviewHours}h` : "—"}
             </p>
           </div>
-          <div className="dossier-card px-4 py-3">
+          <div className="border-l border-[#232732] px-3.5 py-2.5 sm:border-l-0 sm:px-4 sm:py-3">
             <p className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-              Promotions / Role Swaps
+              Role Swaps
             </p>
-            <p className="mt-1 font-mono text-lg font-semibold text-[#f3f4f6]">
+            <p className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#f3f4f6]">
               {metrics.promotionsCount}
             </p>
           </div>
-          <div className="dossier-card col-span-2 px-4 py-3 sm:col-span-1">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
+          <div className="col-span-2 flex items-center justify-between gap-2 px-3.5 py-2.5 sm:col-span-1 sm:block sm:px-4 sm:py-3">
+            <p className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
               Top Reviewer
             </p>
-            <p className="mt-1 truncate text-sm font-semibold text-[#f3f4f6]">
+            <p className="truncate text-xs font-semibold text-[#f3f4f6] sm:mt-0.5 sm:text-sm">
               {metrics.topReviewers[0]
                 ? `@${metrics.topReviewers[0].username} (${metrics.topReviewers[0].count})`
                 : "—"}
@@ -387,7 +392,7 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
       {/* Filter Tabs + Search + Sort */}
       <section className="dossier-card space-y-4 p-4 sm:p-5">
         <div
-          className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0"
+          className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible"
           role="tablist"
           aria-label="Filter by status"
         >
@@ -699,15 +704,15 @@ function CountCard({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`dossier-card min-h-[76px] w-full px-4 py-3.5 text-left transition-colors hover:border-[#343b4a] hover:bg-[#151821] ${
+      className={`dossier-card min-h-[60px] w-full px-3 py-2.5 text-left transition-colors hover:border-[#343b4a] hover:bg-[#151821] sm:min-h-[76px] sm:px-4 sm:py-3.5 ${
         active ? "border-[#f3f4f6]/45 bg-[#171a21]" : ""
       } ${className}`}
     >
-      <div className="flex items-center gap-2 text-xs text-[#9aa3b2]">
+      <div className="flex items-center gap-1.5 text-[11px] text-[#9aa3b2] sm:gap-2 sm:text-xs">
         <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} aria-hidden="true" />
-        <span>{label}</span>
+        <span className="truncate">{label}</span>
       </div>
-      <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-[#f3f4f6]">
+      <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#f3f4f6] sm:mt-1.5 sm:text-2xl">
         {value !== undefined ? value : "—"}
       </div>
     </button>

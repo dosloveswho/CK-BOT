@@ -451,65 +451,67 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
   }
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-            Administration · Direct Rank Control
-          </p>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
-            Live Faction Roster
-          </h1>
-          <StaffTabs active="roster" />
-        </div>
+    <div className="space-y-4 sm:space-y-6">
+      <header>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
+              Administration · Direct Rank Control
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
+              Live Faction Roster
+            </h1>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void handleForceSync()}
-            disabled={syncingDiscord || loading}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-3.5 py-2 text-xs font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb] disabled:opacity-50 sm:min-h-0"
-          >
-            {syncingDiscord ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            <span>{syncingDiscord ? "Syncing…" : "Force Sync Discord"}</span>
-          </button>
-
-          {hasFilters ? (
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
             <button
               type="button"
-              onClick={() => exportRosterJson(filteredMembers, "filtered")}
-              disabled={filteredMembers.length === 0}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#232732] bg-[#111318] px-3 py-2 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-0"
+              onClick={() => void handleForceSync()}
+              disabled={syncingDiscord || loading}
+              className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-3.5 py-2 text-xs font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb] disabled:opacity-50 sm:min-h-[36px] sm:w-auto"
+            >
+              {syncingDiscord ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{syncingDiscord ? "Syncing…" : "Force Sync Discord"}</span>
+            </button>
+
+            {hasFilters ? (
+              <button
+                type="button"
+                onClick={() => exportRosterJson(filteredMembers, "filtered")}
+                disabled={filteredMembers.length === 0}
+                className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#232732] bg-[#111318] px-3 py-2 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Export Filtered ({filteredMembers.length})</span>
+              </button>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => exportRosterJson(members, "all")}
+              disabled={members.length === 0}
+              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#232732] bg-[#111318] px-3 py-2 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Export Filtered ({filteredMembers.length})</span>
+              <span>Export All</span>
             </button>
-          ) : null}
 
-          <button
-            type="button"
-            onClick={() => exportRosterJson(members, "all")}
-            disabled={members.length === 0}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#232732] bg-[#111318] px-3 py-2 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-0"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Export All</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void loadRoster(true, true)}
-            disabled={refreshing || loading}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#232732] bg-[#111318] px-3 py-2 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-0"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-            <span>Refresh</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => void loadRoster(true, true)}
+              disabled={refreshing || loading}
+              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#232732] bg-[#111318] px-3 py-2 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
+        <StaffTabs active="roster" />
       </header>
 
       <BulkRoleUpdatePanel

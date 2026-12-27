@@ -295,27 +295,29 @@ export function StaffRoleRequestsClient({ initialUser }: StaffRoleRequestsClient
   const rejectTarget = data?.items.find((r) => r.id === rejectTargetId) ?? null;
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-            Administration · Promotions &amp; Ranks
-          </p>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
-            Staff Role Requests
-          </h1>
-          <StaffTabs active="roles" />
-        </div>
+    <div className="space-y-4 sm:space-y-6">
+      <header>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
+              Administration · Promotions &amp; Ranks
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
+              Staff Role Requests
+            </h1>
+          </div>
 
-        <button
-          type="button"
-          onClick={() => void fetchList({ silent: true, notify: true })}
-          disabled={refreshing || loading}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-0"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-          <span>Refresh</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => void fetchList({ silent: true, notify: true })}
+            disabled={refreshing || loading}
+            className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-[36px] sm:w-auto sm:shrink-0"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+            <span>Refresh</span>
+          </button>
+        </div>
+        <StaffTabs active="roles" />
       </header>
 
       {error && data ? <InlineAlert variant="error">{error}</InlineAlert> : null}
