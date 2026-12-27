@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import {
   assertSameOrigin,
@@ -50,6 +51,14 @@ export async function POST(
         `Only failed jobs can be retried (current status: ${current.status}).`,
       );
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "BOT_JOB_RETRIED",
+      targetLabel: jobId,
+      details: { jobId },
+    });
 
     const response = jsonOk<RetryJobResponse>({
       ok: true,

@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { assertSameOrigin, enforceRateLimit, jsonError, jsonOk } from "@/lib/security";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -51,6 +52,14 @@ export async function POST(request: Request) {
     if (error || !job) {
       throw new Error(`FORCE_SYNC_JOB_FAILED:${error?.code ?? "unknown"}`);
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "ROSTER_SYNC",
+      targetLabel: "guild_members_cache",
+      details: { jobId: job.id as string },
+    });
 
     const response = jsonOk({
       ok: true,

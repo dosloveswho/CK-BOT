@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import {
   assertSameOrigin,
@@ -58,6 +59,14 @@ export async function POST(
       }
       throw new HttpError(409, "CK_CONFLICT", "Application could not be marked CK.");
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "APP_CK",
+      targetLabel: id,
+      details: { applicationId: id, reason: reason.slice(0, 200) },
+    });
 
     const response = jsonOk<StaffMutationResponse>({
       ok: true,

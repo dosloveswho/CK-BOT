@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { SNOWFLAKE_RE } from "@/lib/env";
 import {
@@ -92,6 +93,19 @@ export async function POST(request: Request) {
     if (error) {
       throw new Error(`BLACKLIST_INSERT_FAILED:${error.code ?? "unknown"}`);
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "BLACKLIST_ADD",
+      targetUserId: input.userId,
+      targetLabel: input.characterName ?? input.userId,
+      details: {
+        blacklistId: (data as BlacklistRow).id,
+        reason: input.reason.slice(0, 200),
+        expiresAt: input.expiresAt,
+      },
+    });
 
     const response = jsonOk({ item: data as BlacklistRow }, 201);
     return applyRefreshedSessionCookie(response, session, refreshed);

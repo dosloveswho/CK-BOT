@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { getEnv, SNOWFLAKE_RE } from "@/lib/env";
 import {
@@ -124,6 +125,15 @@ export async function POST(
       }
       jobId = (job?.id as string | undefined) ?? null;
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "ROSTER_DIVISION",
+      targetUserId: userId,
+      targetLabel: typeof member.username === "string" ? member.username : userId,
+      details: { prevDivision, newDivision: newDivisionName },
+    });
 
     const response = jsonOk({ ok: true, division: newDivisionName, jobId });
     return applyRefreshedSessionCookie(response, session, refreshed);

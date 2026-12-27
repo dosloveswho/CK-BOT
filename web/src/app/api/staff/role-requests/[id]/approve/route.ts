@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { getEnv } from "@/lib/env";
 import {
@@ -84,6 +85,14 @@ export async function POST(
     if (!jobId) {
       throw new HttpError(409, "ROLE_REQUEST_CONFLICT", "This role request was already processed.");
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "ROLE_REQUEST_APPROVED",
+      targetLabel: id,
+      details: { requestId: id, roleId: finalRoleId, roleName: finalRoleName },
+    });
 
     const response = jsonOk<StaffMutationResponse>({
       ok: true,

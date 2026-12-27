@@ -1,5 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { z } from "zod";
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { SNOWFLAKE_RE } from "@/lib/env";
 import {
@@ -70,6 +71,12 @@ const updateSettingsSchema = z.object({
       "Division names must be unique.",
     )
     .optional(),
+  announcement_channel_id: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((v) => (v && v.trim().length > 0 ? v.trim() : null))
+    .refine((v) => v === null || SNOWFLAKE_RE.test(v), "Announcement Channel ID must be a 17–20 digit snowflake."),
 });
 
 export async function GET(request: Request) {
@@ -115,6 +122,14 @@ export async function PATCH(request: Request) {
     } catch {
       // Ignore outside Next.js cache context.
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "SETTINGS_UPDATED",
+      targetLabel: "portal_settings",
+      details: { fields: Object.keys(input) },
+    });
 
     const normalized = {
       ...data,

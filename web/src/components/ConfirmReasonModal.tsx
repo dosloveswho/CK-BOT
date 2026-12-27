@@ -16,6 +16,7 @@ interface ConfirmReasonModalProps {
   reasonLabel?: string;
   reasonPlaceholder?: string;
   confirmLabel?: string;
+  allowEmpty?: boolean;
   onClose: () => void;
   onConfirm: (reason: string) => void | Promise<void>;
 }
@@ -38,6 +39,7 @@ export function ConfirmReasonModal({
   reasonLabel,
   reasonPlaceholder,
   confirmLabel,
+  allowEmpty = false,
   onClose,
   onConfirm,
 }: ConfirmReasonModalProps) {
@@ -121,7 +123,7 @@ export function ConfirmReasonModal({
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const cleaned = normalizeInput(reason, { allowNewlines: true });
-    if (cleaned.length < MIN_REASON_LEN) {
+    if (!allowEmpty && cleaned.length < MIN_REASON_LEN) {
       setLocalError("Please enter a reason before confirming.");
       return;
     }
@@ -241,7 +243,11 @@ export function ConfirmReasonModal({
             </button>
             <button
               type="submit"
-              disabled={submitting || cleanedLength < MIN_REASON_LEN || cleanedLength > MAX_REASON_LEN}
+              disabled={
+                submitting ||
+                (!allowEmpty && cleanedLength < MIN_REASON_LEN) ||
+                cleanedLength > MAX_REASON_LEN
+              }
               className="dossier-btn-danger min-h-[44px] px-4 py-2 text-sm sm:min-h-[38px]"
             >
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}

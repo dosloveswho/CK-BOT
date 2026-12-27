@@ -344,3 +344,89 @@ export const staffListQuerySchema = z.object({
     z.number().int().min(1).max(50),
   ),
 });
+
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isValidDateString(value: string): boolean {
+  if (!DATE_ONLY_RE.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+export const createLoaRequestSchema = z
+  .object({
+    startDate: z
+      .string({ required_error: "Start date is required." })
+      .trim()
+      .refine(isValidDateString, "Start date must be a valid YYYY-MM-DD date."),
+    endDate: z
+      .string({ required_error: "End date is required." })
+      .trim()
+      .refine(isValidDateString, "End date must be a valid YYYY-MM-DD date."),
+    reason: normalizedMultilineString("Reason", 1, 500),
+  })
+  .superRefine((data, ctx) => {
+    const startMs = Date.parse(`${data.startDate}T00:00:00.000Z`);
+    const endMs = Date.parse(`${data.endDate}T00:00:00.000Z`);
+    const now = new Date();
+    const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const minStartMs = todayUtcMs - 86_400_000; // today minus 1 day (timezone tolerance)
+
+    if (startMs < minStartMs) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["startDate"],
+        message: "Start date cannot be in the past.",
+      });
+    }
+    if (endMs < startMs) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endDate"],
+        message: "End date must be on or after start date.",
+      });
+    }
+    const spanDays = Math.round((endMs - startMs) / 86_400_000) + 1;
+    if (spanDays > 90) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endDate"],
+        message: "Leave of absence cannot exceed 90 days.",
+      });
+    }
+  });
+
+export const loaDecisionNoteSchema = z.object({
+  note: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((val) => {
+      if (!val) return null;
+      const cleaned = normalizeInput(val, { allowNewlines: true });
+      return cleaned.length > 0 ? cleaned : null;
+    })
+    .refine((val) => val === null || val.length <= 500, "Note must be at most 500 characters."),
+});
+
+export const createAnnouncementSchema = z.object({
+  title: normalizedSingleLineString("Title", 1, 120),
+  body: normalizedMultilineString("Body", 1, 2000),
+  kind: z.enum(["NOTICE", "PROMOTION", "RULE_UPDATE", "OPS"]),
+  pinned: z.boolean().optional().default(false),
+  postToDiscord: z.boolean().optional().default(false),
+});
+
+export const patchAnnouncementSchema = z.object({
+  pinned: z.boolean(),
+});
+
+export const rulesRemindSchema = z
+  .object({
+    userIds: z.array(snowflakeSchema).max(200).optional(),
+    all: z.boolean().optional(),
+  })
+  .refine((d) => Boolean(d.all) || (Array.isArray(d.userIds) && d.userIds.length > 0), {
+    message: "Provide userIds or set all: true.",
+  });

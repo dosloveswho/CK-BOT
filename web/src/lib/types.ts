@@ -36,7 +36,10 @@ export type BotJobType =
   | "DIRECT_CK_SYNC"
   | "FORCE_ROSTER_SYNC"
   | "DISCIPLINE_DM"
-  | "DIVISION_ROLE_SYNC";
+  | "DIVISION_ROLE_SYNC"
+  | "ANNOUNCEMENT_POST"
+  | "RULES_REMINDER_DM"
+  | "LOA_NOTIFY";
 
 export type RoleRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type RoleRequestStatusFilter = "ALL" | RoleRequestStatus;
@@ -359,6 +362,7 @@ export interface RosterMemberItem extends GuildMemberCacheRow {
   strikeCount?: number;
   warningCount?: number;
   commendationCount?: number;
+  loa?: { start_date: string; end_date: string } | null;
 }
 
 export interface PortalSettingsRow {
@@ -374,6 +378,7 @@ export interface PortalSettingsRow {
   rules_version: string;
   rules_body: string;
   divisions_json?: DivisionConfig[];
+  announcement_channel_id: string | null;
   updated_by: string | null;
   updated_by_username: string | null;
   updated_at: string;
@@ -430,4 +435,100 @@ export interface ApiErrorResponse {
   error: string;
   code?: string;
   details?: unknown;
+}
+
+export interface AuditLogRow {
+  id: string;
+  actor_id: string;
+  actor_username: string;
+  action: string;
+  target_user_id: string | null;
+  target_label: string | null;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AuditLogsListResponse {
+  items: AuditLogRow[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  actions: string[];
+}
+
+export type LoaStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+export type LoaStatusFilter = "ALL" | LoaStatus;
+
+export interface LoaRequestRow {
+  id: string;
+  user_id: string;
+  username: string;
+  start_date: string;
+  end_date: string;
+  reason: string;
+  status: LoaStatus;
+  reviewed_by: string | null;
+  reviewed_by_username: string | null;
+  review_note: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LoaMeResponse {
+  isGuildMember: boolean;
+  active: LoaRequestRow | null;
+  past: LoaRequestRow[];
+}
+
+export interface StaffLoaListResponse {
+  items: LoaRequestRow[];
+  counts: Record<LoaStatusFilter, number>;
+}
+
+export type AnnouncementKind = "NOTICE" | "PROMOTION" | "RULE_UPDATE" | "OPS";
+
+export interface AnnouncementRow {
+  id: string;
+  title: string;
+  body: string;
+  kind: AnnouncementKind;
+  pinned: boolean;
+  created_by: string;
+  created_by_username: string;
+  discord_posted: boolean;
+  created_at: string;
+}
+
+export type AnnouncementPublicRow = Omit<AnnouncementRow, "created_by" | "created_by_username">;
+
+export interface AnnouncementsListResponse {
+  items: AnnouncementRow[];
+}
+
+export interface PublicAnnouncementsListResponse {
+  items: AnnouncementPublicRow[];
+}
+
+export interface RulesCompliancePendingMember {
+  user_id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string;
+  highest_role_name: string | null;
+  last_reminded_at: string | null;
+}
+
+export interface RulesComplianceResponse {
+  rulesVersion: string;
+  totalMembers: number;
+  acknowledgedCount: number;
+  pending: RulesCompliancePendingMember[];
+}
+
+export interface RulesRemindResponse {
+  ok: true;
+  queued: number;
+  skippedRecent: number;
 }

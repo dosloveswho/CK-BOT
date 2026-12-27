@@ -1,3 +1,4 @@
+import { isMissingTableError } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { buildDiscordAvatarUrl } from "@/lib/discord";
 import { getEnv } from "@/lib/env";
@@ -40,7 +41,8 @@ export async function GET(request: Request) {
     const allowlistSet = new Set(env.APPROVED_ROLE_IDS);
     const supabase = getSupabaseAdmin();
 
-    const [membersRes, rolesRes, jobsRes, settings, recordCountsRpcRes, syncJobRes] = await Promise.all([
+    const todayIsoDate = new Date().toISOString().slice(0, 10);
+    const [membersRes, rolesRes, jobsRes, settings, recordCountsRpcRes, syncJobRes, loaRes] = await Promise.all([
       supabase
         .from("guild_members_cache")
         .select("*")
@@ -66,6 +68,11 @@ export async function GET(request: Request) {
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
+      supabase
+        .from("loa_requests")
+        .select("user_id,start_date,end_date")
+        .eq("status", "APPROVED")
+        .gte("end_date", todayIsoDate),
     ]);
 
     if (membersRes.error) {
@@ -157,6 +164,18 @@ export async function GET(request: Request) {
       }
     }
 
+    const loaByUser = new Map<string, { start_date: string; end_date: string }>();
+    if (!loaRes.error && Array.isArray(loaRes.data)) {
+      for (const row of loaRes.data as Array<{ user_id: string; start_date: string; end_date: string }>) {
+        if (!loaByUser.has(row.user_id)) {
+          loaByUser.set(row.user_id, { start_date: row.start_date, end_date: row.end_date });
+        }
+      }
+    } else if (loaRes.error && !isMissingTableError(loaRes.error)) {
+      // eslint-disable-next-line no-console
+      console.error(`ROSTER_LOA_FETCH_FAILED:${loaRes.error.code ?? "unknown"}`);
+    }
+
     const members: RosterMemberItem[] = rawMembers
       .map((m) => {
         const app = latestAppByUser.get(m.user_id);
@@ -172,6 +191,7 @@ export async function GET(request: Request) {
           strikeCount: counts?.strike ?? 0,
           warningCount: counts?.warning ?? 0,
           commendationCount: counts?.commendation ?? 0,
+          loa: loaByUser.get(m.user_id) ?? null,
         };
       })
       .sort((a, b) => {

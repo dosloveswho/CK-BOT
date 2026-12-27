@@ -4,6 +4,7 @@ import {
   ButtonStyle,
   ChannelType,
   Client,
+  EmbedBuilder,
   GuildMember,
   PermissionFlagsBits,
   TextChannel,
@@ -13,9 +14,10 @@ import { config } from "../config";
 import { SNOWFLAKE_RE } from "../customIds";
 import { ApplicationsRepo } from "../db/applicationsRepo";
 import { BotJobsRepo } from "../db/botJobsRepo";
+import { PortalExtrasRepo } from "../db/portalExtrasRepo";
 import { RoleRequestsRepo } from "../db/roleRequestsRepo";
-import { ApplicationRow, BotJobRow } from "../types";
-import { buildLogEmbed, COLORS, formatAgreementVersion, formatStatusBadge } from "../utils/embeds";
+import { AnnouncementKind, ApplicationRow, BotJobRow } from "../types";
+import { buildLogEmbed, COLORS, EMBED_LIMITS, formatAgreementVersion, formatStatusBadge } from "../utils/embeds";
 import { logError, logInfo, logWarn, postToLogChannel } from "../utils/logger";
 import { handleMemberCacheUpdate, syncGuildMembersCache } from "./memberRosterSync";
 import { syncGuildRolesCache } from "./roleCacheSync";
@@ -871,6 +873,197 @@ async function handleDivisionRoleSync(client: Client, job: BotJobRow): Promise<v
   await BotJobsRepo.complete(job.id, { last_error: warnings.length > 0 ? warnings.join(" ") : null });
 }
 
+function getAnnouncementMeta(kind: AnnouncementKind): { label: string; color: number } {
+  switch (kind) {
+    case "PROMOTION":
+      return { label: "Promotion", color: COLORS.approved };
+    case "RULE_UPDATE":
+      return { label: "Rule Update", color: COLORS.pending };
+    case "OPS":
+      return { label: "Operations", color: COLORS.primary };
+    case "NOTICE":
+    default:
+      return { label: "Notice", color: COLORS.info };
+  }
+}
+
+async function handleAnnouncementPost(client: Client, job: BotJobRow): Promise<void> {
+  const payload = job.payload ?? {};
+  const announcementId = getString(payload.announcement_id);
+  if (!announcementId) {
+    await BotJobsRepo.fail(job.id, "Missing announcement_id in ANNOUNCEMENT_POST payload.", false);
+    return;
+  }
+
+  const announcement = await PortalExtrasRepo.getAnnouncementById(announcementId);
+  if (!announcement) {
+    await BotJobsRepo.fail(job.id, "Announcement record not found.", false);
+    return;
+  }
+
+  const channelId = await PortalExtrasRepo.getAnnouncementChannelId();
+  if (!channelId || !SNOWFLAKE_RE.test(channelId)) {
+    await BotJobsRepo.fail(
+      job.id,
+      "Announcement channel is not configured. Set Announcement Channel ID in Portal Settings.",
+      false,
+    );
+    return;
+  }
+
+  const channel = await client.channels.fetch(channelId).catch(() => null);
+  if (
+    !channel ||
+    channel.isDMBased() ||
+    (channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildAnnouncement) ||
+    !("send" in channel)
+  ) {
+    await BotJobsRepo.fail(
+      job.id,
+      "Configured announcement channel is unreachable or not a guild text/announcement channel.",
+      false,
+    );
+    return;
+  }
+
+  if (channel.guild.id !== config.DISCORD_GUILD_ID) {
+    await BotJobsRepo.fail(
+      job.id,
+      "Configured announcement channel does not belong to the configured Discord server.",
+      false,
+    );
+    return;
+  }
+
+  const botMember = await channel.guild.members.fetchMe();
+  const perms = channel.permissionsFor(botMember);
+  const required: Array<[bigint, string]> = [
+    [PermissionFlagsBits.ViewChannel, "ViewChannel"],
+    [PermissionFlagsBits.SendMessages, "SendMessages"],
+    [PermissionFlagsBits.EmbedLinks, "EmbedLinks"],
+  ];
+  const missing = required.filter(([flag]) => !perms?.has(flag)).map(([, label]) => label);
+  if (missing.length > 0) {
+    await BotJobsRepo.fail(
+      job.id,
+      `Bot lacks required permissions in #${channel.name}: ${missing.join(", ")}.`,
+      false,
+    );
+    return;
+  }
+
+  const kind = announcement.kind;
+  const meta = getAnnouncementMeta(kind);
+  const cleanTitle = normalizeInput(announcement.title, { allowNewlines: false }).replace(
+    /@(everyone|here)/g,
+    "@\u200b$1",
+  );
+  const safeTitle = truncateSafe(cleanTitle || "Announcement", EMBED_LIMITS.title);
+  const safeBody = truncateSafe(escapeMarkdownAndLinks(announcement.body), EMBED_LIMITS.description);
+
+  let portalHost = "Faction Portal";
+  if (config.WEB_PORTAL_URL) {
+    try {
+      portalHost = new URL(config.WEB_PORTAL_URL).hostname;
+    } catch {
+      portalHost = "Faction Portal";
+    }
+  }
+
+  const embed = new EmbedBuilder()
+    .setColor(meta.color)
+    .setAuthor({ name: meta.label })
+    .setTitle(safeTitle)
+    .setDescription(safeBody || "—")
+    .setFooter({ text: truncateSafe(`${portalHost} · Posted via Web Portal`, EMBED_LIMITS.footer) });
+
+  const createdMs = Date.parse(announcement.created_at);
+  embed.setTimestamp(Number.isFinite(createdMs) ? new Date(createdMs) : new Date());
+
+  const components = config.WEB_PORTAL_URL
+    ? [
+        new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder()
+            .setStyle(ButtonStyle.Link)
+            .setLabel("Open Portal")
+            .setURL(config.WEB_PORTAL_URL),
+        ),
+      ]
+    : [];
+
+  const sent = await channel.send({
+    embeds: [embed],
+    components,
+    allowedMentions: { parse: [] },
+  });
+
+  await PortalExtrasRepo.markAnnouncementDiscordPosted(announcement.id);
+  await BotJobsRepo.complete(job.id, { discord_message_id: sent.id });
+}
+
+async function handleRulesReminderDm(client: Client, job: BotJobRow): Promise<void> {
+  const payload = job.payload ?? {};
+  const userId = getString(payload.user_id);
+  if (!userId || !SNOWFLAKE_RE.test(userId)) {
+    await BotJobsRepo.fail(job.id, "Missing or invalid user_id in RULES_REMINDER_DM payload.", false);
+    return;
+  }
+
+  const rawVersion = getString(payload.rules_version) ?? config.AGREEMENT_VERSION;
+  const formattedVersion = formatAgreementVersion(rawVersion);
+  const safeVersion = escapeMarkdownAndLinks(formattedVersion);
+  const dmText = config.WEB_PORTAL_URL
+    ? `Reminder: Please review and acknowledge the latest faction rules (**${safeVersion}**) at ${config.WEB_PORTAL_URL}/rules`
+    : `Reminder: Please review and acknowledge the latest faction rules (**${safeVersion}**) in the web portal.`;
+
+  const dmWarning = await sendUserDmSafe(client, userId, dmText);
+  await PortalExtrasRepo.upsertRulesReminder(userId, rawVersion);
+  await BotJobsRepo.complete(job.id, { last_error: dmWarning });
+}
+
+async function handleLoaNotify(client: Client, job: BotJobRow): Promise<void> {
+  const payload = job.payload ?? {};
+  const userId = getString(payload.user_id);
+  if (!userId || !SNOWFLAKE_RE.test(userId)) {
+    await BotJobsRepo.fail(job.id, "Missing or invalid user_id in LOA_NOTIFY payload.", false);
+    return;
+  }
+
+  const rawDecision = getString(payload.decision)?.toUpperCase();
+  if (rawDecision !== "APPROVED" && rawDecision !== "REJECTED") {
+    await BotJobsRepo.fail(job.id, "Missing or invalid decision in LOA_NOTIFY payload.", false);
+    return;
+  }
+
+  const startDate = escapeMarkdownAndLinks(getString(payload.start_date) ?? "—");
+  const endDate = escapeMarkdownAndLinks(getString(payload.end_date) ?? "—");
+  const note = getString(payload.note);
+  const staffId = getString(payload.staff_id);
+  const isApproved = rawDecision === "APPROVED";
+
+  const dmText = `Your **Leave of Absence** request (**${startDate}** to **${endDate}**) has been **${rawDecision}**.${
+    note ? `\nNote: ${escapeMarkdownAndLinks(note)}` : ""
+  }`;
+  const dmWarning = await sendUserDmSafe(client, userId, dmText);
+
+  await postToLogChannel(
+    client,
+    buildLogEmbed(
+      isApproved ? "Leave of Absence Approved" : "Leave of Absence Rejected",
+      {
+        Member: `<@${userId}>`,
+        Dates: `${startDate} → ${endDate}`,
+        "Reviewed By": staffId && SNOWFLAKE_RE.test(staffId) ? `<@${staffId}>` : "Staff",
+        ...(note ? { Note: escapeMarkdownAndLinks(note) } : {}),
+        ...(dmWarning ? { Warnings: dmWarning } : {}),
+      },
+      isApproved ? COLORS.approved : COLORS.rejected,
+    ),
+  );
+
+  await BotJobsRepo.complete(job.id, { last_error: dmWarning });
+}
+
 async function processJob(client: Client, job: BotJobRow): Promise<void> {
   try {
     switch (job.job_type) {
@@ -907,6 +1100,15 @@ async function processJob(client: Client, job: BotJobRow): Promise<void> {
         return;
       case "DIVISION_ROLE_SYNC":
         await handleDivisionRoleSync(client, job);
+        return;
+      case "ANNOUNCEMENT_POST":
+        await handleAnnouncementPost(client, job);
+        return;
+      case "RULES_REMINDER_DM":
+        await handleRulesReminderDm(client, job);
+        return;
+      case "LOA_NOTIFY":
+        await handleLoaNotify(client, job);
         return;
       default:
         await BotJobsRepo.fail(job.id, `Unknown job_type: ${String(job.job_type)}`, false);

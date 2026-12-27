@@ -33,6 +33,7 @@ function serializeSettings(row: PortalSettingsRow | null): string {
     faq_text: row.faq_text ?? "",
     rules_version: row.rules_version,
     rules_body: row.rules_body,
+    announcement_channel_id: row.announcement_channel_id ?? "",
     divisions_json: (row.divisions_json ?? []).map((d) => ({
       id: d.id,
       name: d.name,
@@ -130,13 +131,22 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
   }, [form?.divisions_json]);
 
   const hasDivisionErrors = Object.keys(divisionErrors).length > 0;
+  const announcementChannelRaw = (form?.announcement_channel_id ?? "").trim();
+  const announcementChannelError =
+    announcementChannelRaw && !SNOWFLAKE_RE.test(announcementChannelRaw)
+      ? "Announcement Channel ID must be a 17–20 digit Discord snowflake."
+      : null;
+  const hasValidationErrors = hasDivisionErrors || Boolean(announcementChannelError);
 
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!form) return;
-    if (hasDivisionErrors) {
-      setError("Fix the highlighted division errors before saving.");
-      showToast("Fix division validation errors before saving.", "error");
+    if (hasValidationErrors) {
+      const msg = announcementChannelError
+        ? announcementChannelError
+        : "Fix the highlighted division errors before saving.";
+      setError(msg);
+      showToast(msg, "error");
       return;
     }
 
@@ -165,6 +175,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
           faq_text: form.faq_text || null,
           rules_version: form.rules_version,
           rules_body: form.rules_body,
+          announcement_channel_id: announcementChannelRaw || null,
           divisions_json: divisionsPayload,
         }),
       });
@@ -393,6 +404,35 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                 className="dossier-input text-base sm:text-xs"
               />
             </div>
+
+            <div>
+              <label
+                htmlFor="settings-announcement-channel"
+                className="mb-1 block text-xs font-medium text-[#9aa3b2]"
+              >
+                Announcement Channel ID (optional Discord snowflake)
+              </label>
+              <input
+                id="settings-announcement-channel"
+                type="text"
+                inputMode="numeric"
+                value={form.announcement_channel_id ?? ""}
+                onChange={(e) =>
+                  setForm({ ...form, announcement_channel_id: e.target.value || null })
+                }
+                placeholder="e.g. 123456789012345678"
+                className={`dossier-input min-h-[44px] font-mono text-base sm:min-h-0 sm:text-xs ${
+                  announcementChannelError ? "dossier-input-error" : ""
+                }`}
+              />
+              {announcementChannelError ? (
+                <p className="mt-1 text-xs text-[#e6787d]">{announcementChannelError}</p>
+              ) : (
+                <p className="mt-1 text-[11px] text-[#858e9e]">
+                  Used when &ldquo;Post to Discord&rdquo; is enabled in Announcements. Leave blank to disable Discord cross-posting.
+                </p>
+              )}
+            </div>
           </section>
 
           {/* Divisions / Squads */}
@@ -588,7 +628,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
 
           <button
             type="submit"
-            disabled={saving || hasDivisionErrors}
+            disabled={saving || hasValidationErrors}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-5 py-2.5 text-sm font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
@@ -604,7 +644,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
             <div className="flex items-center gap-2 text-xs text-[#f3f4f6]">
               <span className="h-2 w-2 rounded-full bg-[#d99a2b]" aria-hidden="true" />
               <span className="font-medium">
-                {hasDivisionErrors ? "Fix division errors before saving" : "You have unsaved changes"}
+                {hasValidationErrors ? "Fix validation errors before saving" : "You have unsaved changes"}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -623,7 +663,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
               </button>
               <button
                 type="button"
-                disabled={saving || hasDivisionErrors}
+                disabled={saving || hasValidationErrors}
                 onClick={() => void handleSave()}
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-4 py-1.5 text-xs font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb] disabled:cursor-not-allowed disabled:opacity-50"
               >

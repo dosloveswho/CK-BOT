@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import {
   assertSameOrigin,
@@ -56,6 +57,14 @@ export async function POST(
     if (insertError) {
       throw new Error(`NOTE_INSERT_FAILED:${insertError.code ?? "unknown"}`);
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "APP_NOTE_ADDED",
+      targetLabel: id,
+      details: { applicationId: id, noteId: (note as StaffNoteRow).id },
+    });
 
     const response = jsonOk<StaffNoteResponse>(
       { note: note as StaffNoteRow },

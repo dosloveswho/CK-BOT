@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { SNOWFLAKE_RE, snowflakeSchema } from "@/lib/env";
 import {
@@ -139,6 +140,19 @@ export async function POST(request: Request) {
       }
       jobId = (job?.id as string | undefined) ?? null;
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: `MEMBER_${input.recordType}`,
+      targetUserId: input.userId,
+      targetLabel: username,
+      details: {
+        recordId: (record as MemberRecordRow).id,
+        reason: input.reason.slice(0, 200),
+        sendDm: input.sendDm,
+      },
+    });
 
     const response = jsonOk({ ok: true, record: record as MemberRecordRow, jobId }, 201);
     return applyRefreshedSessionCookie(response, session, refreshed);

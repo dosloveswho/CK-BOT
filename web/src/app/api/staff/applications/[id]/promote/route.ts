@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { getEnv } from "@/lib/env";
 import {
@@ -90,6 +91,14 @@ export async function POST(
         `Only APPROVED members can be promoted or changed (current status: ${current.status}).`,
       );
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "APP_PROMOTED",
+      targetLabel: id,
+      details: { applicationId: id, roleId, roleName, reason: reason ? reason.slice(0, 200) : null },
+    });
 
     const response = jsonOk<StaffMutationResponse>({
       ok: true,

@@ -135,6 +135,14 @@ export function sanitizeNextPath(raw: string | null | undefined, fallback = "/ap
       pathname === "/" ||
       pathname === "/apply" ||
       pathname.startsWith("/apply/") ||
+      pathname === "/roles" ||
+      pathname.startsWith("/roles/") ||
+      pathname === "/rules" ||
+      pathname.startsWith("/rules/") ||
+      pathname === "/roster" ||
+      pathname.startsWith("/roster/") ||
+      pathname === "/loa" ||
+      pathname.startsWith("/loa/") ||
       pathname === "/staff" ||
       pathname.startsWith("/staff/");
     if (!allowed) return fallback;

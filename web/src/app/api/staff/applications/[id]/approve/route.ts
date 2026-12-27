@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { getEnv } from "@/lib/env";
 import {
@@ -100,6 +101,14 @@ export async function POST(
       }
       throw new HttpError(409, "APPROVE_CONFLICT", "Application could not be approved.");
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "APP_APPROVED",
+      targetLabel: id,
+      details: { applicationId: id, roleId, roleName },
+    });
 
     const response = jsonOk<StaffMutationResponse>({
       ok: true,

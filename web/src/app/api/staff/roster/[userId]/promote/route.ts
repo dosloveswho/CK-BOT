@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { getEnv, SNOWFLAKE_RE } from "@/lib/env";
 import {
@@ -99,6 +100,15 @@ export async function POST(
     if (jobErr) {
       throw new Error(`DIRECT_PROMOTE_JOB_FAILED:${jobErr.code ?? "unknown"}`);
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "ROSTER_PROMOTE",
+      targetUserId: userId,
+      targetLabel: targetUsername,
+      details: { prevRoleId, newRoleId: roleId, roleName, reason: reason ? reason.slice(0, 200) : null },
+    });
 
     const response = jsonOk({ ok: true, jobId: job?.id ?? null });
     return applyRefreshedSessionCookie(response, session, refreshed);

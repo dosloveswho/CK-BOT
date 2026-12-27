@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import {
   assertSameOrigin,
@@ -65,6 +66,14 @@ export async function POST(
         "An interview thread already exists or could not be queued.",
       );
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "APP_INTERVIEW_OPENED",
+      targetLabel: id,
+      details: { applicationId: id, jobId: typeof jobId === "string" ? jobId : null },
+    });
 
     const response = jsonOk<StaffMutationResponse>({
       ok: true,

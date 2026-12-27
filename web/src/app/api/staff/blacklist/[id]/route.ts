@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import {
   assertSameOrigin,
@@ -28,7 +29,7 @@ export async function DELETE(
       .from("blacklist")
       .delete()
       .eq("id", id)
-      .select("id")
+      .select("id,user_id,character_name")
       .maybeSingle();
 
     if (error) {
@@ -37,6 +38,20 @@ export async function DELETE(
     if (!data) {
       throw new HttpError(404, "BLACKLIST_NOT_FOUND", "Blacklist entry not found.");
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "BLACKLIST_REMOVE",
+      targetUserId: typeof data.user_id === "string" ? data.user_id : null,
+      targetLabel:
+        typeof data.character_name === "string"
+          ? data.character_name
+          : typeof data.user_id === "string"
+            ? data.user_id
+            : id,
+      details: { blacklistId: id },
+    });
 
     const response = jsonOk({ ok: true });
     return applyRefreshedSessionCookie(response, session, refreshed);

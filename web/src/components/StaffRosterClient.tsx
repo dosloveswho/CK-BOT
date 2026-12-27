@@ -777,6 +777,11 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
                             status={m.latestJob?.status}
                             hasError={Boolean(m.latestJob?.last_error)}
                           />
+                          {m.loa ? (
+                            <span className="rounded-full border border-[#d99a2b]/45 bg-[#d99a2b]/10 px-2 py-0.5 font-mono text-[10px] font-medium text-[#e7b455]">
+                              LOA until {m.loa.end_date}
+                            </span>
+                          ) : null}
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#858e9e]">
                           <span>@{m.username}</span>

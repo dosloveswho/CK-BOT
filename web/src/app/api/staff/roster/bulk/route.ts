@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { resolveBulkRoleEntries, type MatchableMember } from "@/lib/bulkRoleMatch";
 import { getEnv, SNOWFLAKE_RE } from "@/lib/env";
@@ -299,6 +300,20 @@ export async function POST(request: Request) {
         console.error(`BULK_STAFF_ACTIONS_INSERT_FAILED:${actionsInsertResult.error.code ?? "unknown"}`);
       }
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "ROSTER_BULK",
+      targetLabel: `${readyRows.length} member(s)`,
+      details: {
+        queued: readyRows.length,
+        roleUpdates: roleUpdateRows.length,
+        divisionUpdates: divisionUpdateRows.length,
+        skipped: skippedRows.length,
+        sendDms: body.sendDms,
+      },
+    });
 
     const response = jsonOk({
       mode: "apply",

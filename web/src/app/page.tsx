@@ -5,14 +5,19 @@ import {
   CheckCircle2,
   FileSignature,
   Lock,
+  Megaphone,
+  Pin,
   ShieldCheck,
 } from "lucide-react";
 import { DiscordMark } from "@/components/DiscordMark";
 import { Navbar } from "@/components/Navbar";
+import { TimestampText } from "@/components/TimestampText";
 import { isRoleCacheStale, readSession, refreshSessionRoles, toSessionUser } from "@/lib/auth";
 import { getPublicAgreementVersion, getPublicFactionName } from "@/lib/env";
 import { formatAgreementVersion } from "@/lib/formatting";
 import { getPortalSettings, isSafeHttpsUrl } from "@/lib/settings";
+import { getSupabaseAdmin } from "@/lib/supabase";
+import type { AnnouncementKind, AnnouncementPublicRow } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -67,15 +72,39 @@ const PROCESS_STEPS = [
   },
 ] as const;
 
+const ANNOUNCEMENT_KIND_META: Record<AnnouncementKind, { label: string; className: string }> = {
+  NOTICE: { label: "Notice", className: "border-[#343b4a] bg-[#171a21] text-[#c9d1df]" },
+  PROMOTION: { label: "Promotion", className: "border-[#34a874]/35 bg-[#34a874]/10 text-[#7fd1aa]" },
+  RULE_UPDATE: { label: "Rule Update", className: "border-[#d99a2b]/35 bg-[#d99a2b]/10 text-[#e7b455]" },
+  OPS: { label: "Operations", className: "border-[#b43b40]/50 bg-[#b43b40]/15 text-[#f0a5a8]" },
+};
+
+async function fetchLatestAnnouncements(): Promise<AnnouncementPublicRow[]> {
+  try {
+    const supabase = getSupabaseAdmin();
+    const { data, error } = await supabase
+      .from("announcements")
+      .select("id,title,body,kind,pinned,discord_posted,created_at")
+      .order("pinned", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(5);
+    if (error || !Array.isArray(data)) return [];
+    return data as AnnouncementPublicRow[];
+  } catch {
+    return [];
+  }
+}
+
 export default async function LandingPage({
   searchParams,
 }: {
   searchParams: Promise<{ error?: string | string[] }>;
 }) {
-  const [existingSession, resolvedParams, settings] = await Promise.all([
+  const [existingSession, resolvedParams, settings, announcements] = await Promise.all([
     readSession(),
     searchParams,
     getPortalSettings(),
+    fetchLatestAnnouncements(),
   ]);
 
   let session = existingSession;
@@ -335,6 +364,76 @@ export default async function LandingPage({
             );
           })}
         </section>
+
+        {announcements.length > 0 ? (
+          <section
+            aria-labelledby="latest-news-heading"
+            className="dossier-card mt-6 p-6 sm:p-8"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-[#232732] pb-4">
+              <div>
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
+                  Broadcasts &amp; Updates
+                </p>
+                <h2
+                  id="latest-news-heading"
+                  className="mt-1 flex items-center gap-2 text-lg font-semibold text-[#f3f4f6]"
+                >
+                  <Megaphone className="h-4 w-4 text-[#d99a2b]" aria-hidden="true" />
+                  <span>Latest News</span>
+                </h2>
+              </div>
+              {user?.isStaff ? (
+                <Link
+                  href="/staff/announcements"
+                  className="text-xs font-medium text-[#e7b455] hover:underline"
+                >
+                  Manage →
+                </Link>
+              ) : null}
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {announcements.map((item) => {
+                const kindMeta =
+                  ANNOUNCEMENT_KIND_META[item.kind] ?? ANNOUNCEMENT_KIND_META.NOTICE;
+                return (
+                  <article
+                    key={item.id}
+                    className="rounded-lg border border-[#232732] bg-[#171a21]/70 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {item.pinned ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#d99a2b]/40 bg-[#d99a2b]/12 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#e7b455]">
+                            <Pin className="h-2.5 w-2.5" aria-hidden="true" />
+                            <span>Pinned</span>
+                          </span>
+                        ) : null}
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${kindMeta.className}`}
+                        >
+                          {kindMeta.label}
+                        </span>
+                      </div>
+                      <TimestampText
+                        iso={item.created_at}
+                        mode="relative"
+                        className="font-mono text-[11px] text-[#858e9e]"
+                      />
+                    </div>
+                    <h3 className="mt-2.5 text-sm font-semibold text-[#f3f4f6]">
+                      {item.title}
+                    </h3>
+                    <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-[#c9d1df]">
+                      {item.body}
+                    </p>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
 
         {faqSections.length > 0 ? (
           <section

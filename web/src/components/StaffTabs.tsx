@@ -1,11 +1,24 @@
 import Link from "next/link";
 
-export type StaffTabKey = "applications" | "roles" | "roster" | "blacklist" | "settings";
+export type StaffTabKey =
+  | "applications"
+  | "roles"
+  | "roster"
+  | "blacklist"
+  | "loa"
+  | "compliance"
+  | "news"
+  | "logs"
+  | "settings";
 
 const TABS: Array<{ key: StaffTabKey; label: string; href: string }> = [
   { key: "applications", label: "Applications", href: "/staff" },
   { key: "roles", label: "Role Requests", href: "/staff/roles" },
   { key: "roster", label: "Roster", href: "/staff/roster" },
+  { key: "loa", label: "LOA", href: "/staff/loa" },
+  { key: "compliance", label: "Compliance", href: "/staff/compliance" },
+  { key: "news", label: "News", href: "/staff/announcements" },
+  { key: "logs", label: "Logs", href: "/staff/logs" },
   { key: "blacklist", label: "Blacklist", href: "/staff/blacklist" },
   { key: "settings", label: "Settings", href: "/staff/settings" },
 ];

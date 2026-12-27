@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import { SNOWFLAKE_RE } from "@/lib/env";
 import {
@@ -89,6 +90,15 @@ export async function POST(
     if (jobErr) {
       throw new Error(`DIRECT_CK_JOB_FAILED:${jobErr.code ?? "unknown"}`);
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "ROSTER_CK",
+      targetUserId: userId,
+      targetLabel: targetUsername,
+      details: { reason: reason.slice(0, 200) },
+    });
 
     const response = jsonOk({ ok: true, jobId: job?.id ?? null });
     return applyRefreshedSessionCookie(response, session, refreshed);

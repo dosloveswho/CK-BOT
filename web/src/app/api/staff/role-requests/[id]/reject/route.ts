@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { applyRefreshedSessionCookie, requireStaff } from "@/lib/auth";
 import {
   assertSameOrigin,
@@ -55,6 +56,14 @@ export async function POST(
         `Only pending requests can be rejected (current: ${current.status}).`,
       );
     }
+
+    await recordAudit({
+      actorId: session.userId,
+      actorUsername: session.username,
+      action: "ROLE_REQUEST_REJECTED",
+      targetLabel: id,
+      details: { requestId: id, reviewNote: reviewNote.slice(0, 200) },
+    });
 
     const response = jsonOk<StaffMutationResponse>({
       ok: true,

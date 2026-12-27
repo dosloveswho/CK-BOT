@@ -18,6 +18,7 @@ export const DEFAULT_PORTAL_SETTINGS: PortalSettingsRow = {
   rules_version: "v1.0",
   rules_body: "",
   divisions_json: [],
+  announcement_channel_id: null,
   updated_by: null,
   updated_by_username: null,
   updated_at: new Date(0).toISOString(),

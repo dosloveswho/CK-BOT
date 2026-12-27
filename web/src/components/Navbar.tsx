@@ -22,6 +22,7 @@ function getSafeLoginNext(pathname: string | null): string {
     pathname.startsWith("/roles") ||
     pathname.startsWith("/rules") ||
     pathname.startsWith("/roster") ||
+    pathname.startsWith("/loa") ||
     pathname.startsWith("/staff")
   ) {
     return pathname;
@@ -39,6 +40,7 @@ export function Navbar({ factionName, user }: NavbarProps) {
   const isRolesActive = pathname === "/roles" || pathname.startsWith("/roles/");
   const isRulesActive = pathname === "/rules" || pathname.startsWith("/rules/");
   const isRosterActive = pathname === "/roster";
+  const isLoaActive = pathname === "/loa" || pathname.startsWith("/loa/");
   const isStaffActive = pathname === "/staff" || pathname.startsWith("/staff/");
 
   // Close mobile drawer whenever route changes.
@@ -129,6 +131,7 @@ export function Navbar({ factionName, user }: NavbarProps) {
   const navItems: Array<{ href: string; label: string; active: boolean; show: boolean; staff?: boolean }> = [
     { href: "/apply", label: "Apply", active: isApplyActive, show: !user?.hasFactionRole },
     { href: "/roles", label: "Roles", active: isRolesActive, show: true },
+    { href: "/loa", label: "Leave of Absence", active: isLoaActive, show: Boolean(user?.hasFactionRole) },
     { href: "/rules", label: "Rules", active: isRulesActive, show: true },
     { href: "/roster", label: "Roster", active: isRosterActive, show: true },
     { href: "/staff", label: "Staff", active: isStaffActive, show: Boolean(user?.isStaff), staff: true },

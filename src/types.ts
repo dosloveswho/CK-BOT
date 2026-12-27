@@ -154,7 +154,10 @@ export type BotJobType =
   | "DIRECT_CK_SYNC"
   | "FORCE_ROSTER_SYNC"
   | "DISCIPLINE_DM"
-  | "DIVISION_ROLE_SYNC";
+  | "DIVISION_ROLE_SYNC"
+  | "ANNOUNCEMENT_POST"
+  | "RULES_REMINDER_DM"
+  | "LOA_NOTIFY";
 export type BotJobStatus = "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
 export type RoleRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
 
@@ -211,5 +214,19 @@ export interface StaffNoteRow {
   author_id: string;
   author_username: string;
   body: string;
+  created_at: string;
+}
+
+export type AnnouncementKind = "NOTICE" | "PROMOTION" | "RULE_UPDATE" | "OPS";
+
+export interface AnnouncementRow {
+  id: string;
+  title: string;
+  body: string;
+  kind: AnnouncementKind;
+  pinned: boolean;
+  created_by: string;
+  created_by_username: string;
+  discord_posted: boolean;
   created_at: string;
 }
