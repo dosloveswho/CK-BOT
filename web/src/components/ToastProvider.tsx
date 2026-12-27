@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
+import { X } from "lucide-react";
 
 export type ToastVariant = "success" | "error" | "info";
 
@@ -111,32 +111,24 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         >
           {toasts.map((toast) => {
             const isError = toast.variant === "error";
-            const isSuccess = toast.variant === "success";
-            const Icon = isError ? AlertCircle : isSuccess ? CheckCircle2 : Info;
-            const toneClass = isError
-              ? "border-[#b43b40]/60 bg-[#1a1113]/95 text-[#f7d9db]"
-              : isSuccess
-                ? "border-[#34a874]/45 bg-[#101815]/95 text-[#d7f3e5]"
-                : "border-[#343b4a] bg-[#14171f]/95 text-[#f3f4f6]";
-            const iconClass = isError
-              ? "text-[#e6787d]"
-              : isSuccess
-                ? "text-[#59c191]"
-                : "text-[#e7b455]";
+            const accentClass = isError
+              ? "border-l-[#9e3535]"
+              : toast.variant === "success"
+                ? "border-l-[#8d9968]"
+                : "border-l-[#c4a35a]";
 
             return (
               <div
                 key={toast.id}
                 role={isError ? "alert" : "status"}
-                className={`pointer-events-auto flex w-full items-start gap-2.5 rounded-xl border px-3.5 py-3 text-xs leading-relaxed shadow-2xl backdrop-blur-md ${toneClass}`}
+                className={`pointer-events-auto flex w-full items-start gap-3 rounded-[2px] border border-[#2c2b28] border-l-2 ${accentClass} bg-[#181816] px-3.5 py-3 text-xs leading-relaxed text-[#ece8df]`}
               >
-                <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${iconClass}`} aria-hidden="true" />
                 <span className="min-w-0 flex-1 break-words">{toast.message}</span>
                 <button
                   type="button"
                   onClick={() => dismissToast(toast.id)}
                   aria-label="Dismiss notification"
-                  className="-mr-1 -mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#9aa3b2] transition-colors hover:bg-white/10 hover:text-[#f3f4f6]"
+                  className="-mr-1 -mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] text-[#8f8a7f] transition-colors hover:bg-[#1e1e1b] hover:text-[#ece8df]"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>

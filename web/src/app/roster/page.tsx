@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Lock, Users } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import {
   PublicRosterClient,
@@ -62,38 +61,33 @@ export default async function PublicRosterPage() {
     <>
       <Navbar factionName={factionName} user={user} />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6 sm:py-12">
-        <header className="mb-8">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-            {factionName} · Hierarchy
-          </p>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
-            Faction Roster
+        <header className="mb-8 border-b border-[#2c2b28] pb-4">
+          <h1 className="font-display text-3xl font-bold uppercase tracking-tight text-[#ece8df] sm:text-4xl">
+            Roster
           </h1>
         </header>
 
         {!settings.public_roster_enabled ? (
-          <section className="dossier-card mx-auto max-w-lg p-8 text-center sm:p-10">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[#232732] bg-[#171a21] text-[#858e9e]">
-              <Lock className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <h2 className="mt-4 text-lg font-semibold text-[#f3f4f6]">Roster is Private</h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#9aa3b2]">
-              The public faction roster is not currently visible to guests.
+          <section className="max-w-md border-t-2 border-[#2c2b28] pt-6">
+            <h2 className="font-display text-2xl font-bold uppercase tracking-tight text-[#ece8df]">
+              Private
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#b4afa3]">
+              The public roster is not currently enabled.
             </p>
             {user?.isStaff ? (
-              <div className="mt-6 flex flex-col justify-center gap-2.5 sm:flex-row">
+              <div className="mt-5 flex flex-wrap items-center gap-4 text-sm">
                 <Link
                   href="/staff/roster"
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[#343b4a] bg-[#171a21] px-4 py-2 text-xs font-medium text-[#f3f4f6] transition-colors hover:bg-[#1c2029]"
+                  className="text-[#d1b470] underline-offset-4 hover:underline"
                 >
-                  <Users className="h-3.5 w-3.5 text-[#d99a2b]" aria-hidden="true" />
-                  <span>Open Staff Roster</span>
+                  Open Staff Roster
                 </Link>
                 <Link
                   href="/staff/settings"
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#232732] bg-[#111318] px-4 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6]"
+                  className="text-[#b4afa3] underline-offset-4 hover:text-[#ece8df] hover:underline"
                 >
-                  Enable in Settings
+                  Settings
                 </Link>
               </div>
             ) : null}

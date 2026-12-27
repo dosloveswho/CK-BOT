@@ -4,17 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
-  ArrowUpDown,
   ChevronDown,
   ChevronUp,
-  ClipboardList,
   Download,
   Loader2,
   RefreshCw,
   Search,
-  UserX,
   X,
-  Zap,
 } from "lucide-react";
 import { roleColorToHex } from "@/lib/formatting";
 import type {
@@ -451,30 +447,23 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <header>
+    <div className="space-y-5 sm:space-y-6">
+      <header className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-              Administration · Direct Rank Control
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
-              Live Faction Roster
-            </h1>
-          </div>
+          <h1 className="font-display text-3xl font-bold tracking-[0.02em] text-[#ece8df] sm:text-4xl">
+            Roster
+          </h1>
 
           <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
             <button
               type="button"
               onClick={() => void handleForceSync()}
               disabled={syncingDiscord || loading}
-              className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-3.5 py-2 text-xs font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb] disabled:opacity-50 sm:min-h-[36px] sm:w-auto"
+              className="dossier-btn-primary min-h-[44px] w-full px-3.5 py-2 text-xs sm:min-h-[36px] sm:w-auto"
             >
               {syncingDiscord ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : null}
               <span>{syncingDiscord ? "Syncing…" : "Force Sync Discord"}</span>
             </button>
 
@@ -483,7 +472,7 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
                 type="button"
                 onClick={() => exportRosterJson(filteredMembers, "filtered")}
                 disabled={filteredMembers.length === 0}
-                className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#232732] bg-[#111318] px-3 py-2 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Export Filtered ({filteredMembers.length})</span>
@@ -494,7 +483,7 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
               type="button"
               onClick={() => exportRosterJson(members, "all")}
               disabled={members.length === 0}
-              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#232732] bg-[#111318] px-3 py-2 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Export All</span>
@@ -504,7 +493,7 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
               type="button"
               onClick={() => void loadRoster(true, true)}
               disabled={refreshing || loading}
-              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#232732] bg-[#111318] px-3 py-2 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
               <span>Refresh</span>
@@ -522,19 +511,20 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
 
       {error && members.length > 0 ? <InlineAlert variant="error">{error}</InlineAlert> : null}
 
-      <section className="dossier-card space-y-4 p-4 sm:p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible lg:pb-0">
+      <div className="space-y-3 border-b border-[#2c2b28] pb-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div className="no-scrollbar flex flex-nowrap items-center gap-4 overflow-x-auto border-b border-[#2c2b28] lg:flex-wrap lg:overflow-visible lg:border-b-0">
             <button
               type="button"
               onClick={() => setRoleFilter("ALL")}
-              className={`min-h-[38px] shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium sm:min-h-0 ${
+              className={`-mb-px inline-flex min-h-[40px] shrink-0 items-center gap-1.5 border-b-2 pb-2 text-xs font-medium transition-colors sm:min-h-[34px] ${
                 roleFilter === "ALL"
-                  ? "border-[#f3f4f6]/45 bg-[#1c2029] text-[#f3f4f6]"
-                  : "border-transparent text-[#9aa3b2] hover:bg-[#171a21]"
+                  ? "border-[#ece8df] text-[#ece8df]"
+                  : "border-transparent text-[#8f8a7f] hover:text-[#ece8df]"
               }`}
             >
-              All ({members.length})
+              <span>All</span>
+              <span className="font-mono text-[11px] text-[#8f8a7f]">{members.length}</span>
             </button>
             {displayRoles.map((r) => {
               const count = roleCounts.get(r.role_id) ?? 0;
@@ -548,23 +538,23 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
                       ? "Read-only role (not in APPROVED_ROLE_IDS)"
                       : undefined
                   }
-                  className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium sm:min-h-0 ${
+                  className={`-mb-px inline-flex min-h-[40px] shrink-0 items-center gap-1.5 border-b-2 pb-2 text-xs font-medium transition-colors sm:min-h-[34px] ${
                     roleFilter === r.role_id
-                      ? "border-[#f3f4f6]/45 bg-[#1c2029] text-[#f3f4f6]"
-                      : "border-transparent text-[#9aa3b2] hover:bg-[#171a21]"
+                      ? "border-[#ece8df] text-[#ece8df]"
+                      : "border-transparent text-[#8f8a7f] hover:text-[#ece8df]"
                   }`}
                 >
                   <span
-                    className="h-2 w-2 rounded-full"
+                    className="h-1.5 w-1.5 rounded-[1px]"
                     style={{ backgroundColor: roleColorToHex(r.color) }}
                   />
                   <span>{r.name}</span>
                   {!r.allowlisted ? (
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-[#858e9e]">
+                    <span className="text-[10px] uppercase tracking-wide text-[#8f8a7f]">
                       Read-only
                     </span>
                   ) : null}
-                  <span className="font-mono text-[10px] text-[#858e9e]">{count}</span>
+                  <span className="font-mono text-[11px] text-[#8f8a7f]">{count}</span>
                 </button>
               );
             })}
@@ -573,7 +563,7 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative w-full sm:w-60">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#858e9e]"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8f8a7f]"
                 aria-hidden="true"
               />
               <input
@@ -589,9 +579,9 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
                   type="button"
                   onClick={() => setSearch("")}
                   aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#858e9e] hover:text-[#f3f4f6]"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-[2px] p-1 text-[#8f8a7f] hover:text-[#ece8df]"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               ) : null}
             </div>
@@ -603,7 +593,7 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
                 const v = e.target.value;
                 setSort(v === "name" || v === "joined" || v === "strikes" ? v : "rank");
               }}
-              className="dossier-input min-h-[44px] w-full text-xs sm:min-h-0 sm:w-auto"
+              className="dossier-input min-h-[44px] w-full text-base sm:min-h-0 sm:w-auto sm:text-xs"
             >
               <option value="rank">Sort: Rank</option>
               <option value="name">Sort: Name</option>
@@ -614,17 +604,17 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
         </div>
 
         {divisions.length > 0 ? (
-          <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto border-t border-[#232732]/70 pt-3 sm:flex-wrap sm:overflow-visible">
-            <span className="mr-1 shrink-0 font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
+          <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pt-1 sm:flex-wrap sm:overflow-visible">
+            <span className="mr-1 shrink-0 text-[11px] font-medium uppercase tracking-wide text-[#8f8a7f]">
               Division:
             </span>
             <button
               type="button"
               onClick={() => setDivisionFilter("ALL")}
-              className={`min-h-[36px] shrink-0 rounded-md border px-2.5 py-1 text-[11px] font-medium sm:min-h-0 ${
+              className={`min-h-[38px] shrink-0 rounded-[2px] border px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-[30px] ${
                 divisionFilter === "ALL"
-                  ? "border-[#f3f4f6]/45 bg-[#1c2029] text-[#f3f4f6]"
-                  : "border-transparent text-[#9aa3b2] hover:bg-[#171a21]"
+                  ? "border-[#ece8df] text-[#ece8df]"
+                  : "border-transparent text-[#8f8a7f] hover:text-[#ece8df]"
               }`}
             >
               All
@@ -636,295 +626,286 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
                   key={d.id}
                   type="button"
                   onClick={() => setDivisionFilter(d.name)}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium sm:min-h-0 ${
+                  className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-[2px] border px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-[30px] ${
                     divisionFilter === d.name
-                      ? "border-[#f3f4f6]/45 bg-[#1c2029] text-[#f3f4f6]"
-                      : "border-transparent text-[#9aa3b2] hover:bg-[#171a21]"
+                      ? "border-[#ece8df] text-[#ece8df]"
+                      : "border-transparent text-[#8f8a7f] hover:text-[#ece8df]"
                   }`}
                 >
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: d.color }} />
+                  <span className="h-1.5 w-1.5 rounded-[1px]" style={{ backgroundColor: d.color }} />
                   <span>{d.name}</span>
-                  <span className="font-mono text-[10px] text-[#858e9e]">{count}</span>
+                  <span className="font-mono text-[11px] text-[#8f8a7f]">{count}</span>
                 </button>
               );
             })}
             <button
               type="button"
               onClick={() => setDivisionFilter("__NONE__")}
-              className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium sm:min-h-0 ${
+              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-[2px] border px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-[30px] ${
                 divisionFilter === "__NONE__"
-                  ? "border-[#f3f4f6]/45 bg-[#1c2029] text-[#f3f4f6]"
-                  : "border-transparent text-[#9aa3b2] hover:bg-[#171a21]"
+                  ? "border-[#ece8df] text-[#ece8df]"
+                  : "border-transparent text-[#8f8a7f] hover:text-[#ece8df]"
               }`}
             >
               <span>Unassigned</span>
-              <span className="font-mono text-[10px] text-[#858e9e]">{unassignedCount}</span>
+              <span className="font-mono text-[11px] text-[#8f8a7f]">{unassignedCount}</span>
             </button>
           </div>
         ) : null}
+      </div>
 
-        {loading && members.length === 0 ? (
-          <SkeletonList rows={6} />
-        ) : error && members.length === 0 ? (
-          <InlineAlert variant="error">{error}</InlineAlert>
-        ) : filteredMembers.length === 0 ? (
-          <div className="py-10 text-center">
-            <p className="text-sm text-[#9aa3b2]">
-              {hasFilters && members.length > 0
-                ? "No members match your active search or filters."
-                : "No synced members found yet. Click Force Sync Discord to populate the roster cache."}
-            </p>
-            {hasFilters && members.length > 0 ? (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-4 py-1.5 text-xs font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb] sm:min-h-0"
+      {loading && members.length === 0 ? (
+        <SkeletonList rows={6} />
+      ) : error && members.length === 0 ? (
+        <InlineAlert variant="error">{error}</InlineAlert>
+      ) : filteredMembers.length === 0 ? (
+        <section className="dossier-card px-6 py-12 text-center">
+          <p className="text-sm text-[#8f8a7f]">
+            {hasFilters && members.length > 0
+              ? "No members match your active search or filters."
+              : "No synced members found yet. Click Force Sync Discord to populate the roster cache."}
+          </p>
+          {hasFilters && members.length > 0 ? (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="dossier-btn-primary mt-4 min-h-[40px] px-4 py-1.5 text-xs sm:min-h-0"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Clear Filters</span>
+            </button>
+          ) : null}
+        </section>
+      ) : (
+        <section className="dossier-card divide-y divide-[#2c2b28]">
+          {filteredMembers.map((m) => {
+            const displayName = m.characterName || m.global_name || m.username;
+            const selectedRole = selectedRoleByUser[m.user_id] ?? "";
+            const isRowBusy = Boolean(busyByUser[m.user_id]);
+            const isDivBusy = Boolean(divisionBusyByUser[m.user_id]);
+            const isExpanded = Boolean(expandedUserIds[m.user_id]);
+            const isReadOnlyRole = Boolean(
+              m.highest_role_id && displayRoleMap.get(m.highest_role_id)?.allowlisted === false,
+            );
+
+            return (
+              <article
+                key={m.user_id}
+                className="p-4 transition-colors hover:bg-[#1e1e1b]"
               >
-                <X className="h-3.5 w-3.5" />
-                <span>Clear Filters</span>
-              </button>
-            ) : null}
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {filteredMembers.map((m) => {
-              const displayName = m.characterName || m.global_name || m.username;
-              const selectedRole = selectedRoleByUser[m.user_id] ?? "";
-              const isRowBusy = Boolean(busyByUser[m.user_id]);
-              const isDivBusy = Boolean(divisionBusyByUser[m.user_id]);
-              const isExpanded = Boolean(expandedUserIds[m.user_id]);
-              const isReadOnlyRole = Boolean(
-                m.highest_role_id && displayRoleMap.get(m.highest_role_id)?.allowlisted === false,
-              );
-
-              return (
-                <article
-                  key={m.user_id}
-                  className="rounded-xl border border-[#232732] bg-[#171a21]/55 p-4"
-                >
-                  {/* Row 1: Identity & Badges */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <UserAvatar src={m.avatarUrl} alt={displayName} size={38} />
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-sm font-semibold text-[#f3f4f6]">
-                            {displayName}
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#343b4a] bg-[#111318] px-2 py-0.5 text-[11px] font-medium text-[#f3f4f6]">
+                {/* Row 1: Identity & Inline Tags */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <UserAvatar src={m.avatarUrl} alt={displayName} size={38} />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <span className="truncate text-sm font-semibold text-[#ece8df]">
+                          {displayName}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#ece8df]">
+                          <span
+                            className="h-1.5 w-1.5 rounded-[1px]"
+                            style={{
+                              backgroundColor: m.highest_role_id
+                                ? (roleColorMap.get(m.highest_role_id) ?? "#8f8a7f")
+                                : "#8f8a7f",
+                            }}
+                          />
+                          <span>{m.highest_role_name || "Unknown Rank"}</span>
+                          {isReadOnlyRole ? (
                             <span
-                              className="h-2 w-2 rounded-full"
+                              title="Outside APPROVED_ROLE_IDS — view-only on web portal"
+                              className="text-[10px] uppercase tracking-wide text-[#8f8a7f]"
+                            >
+                              Read-only
+                            </span>
+                          ) : null}
+                        </span>
+                        {m.division ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs text-[#b4afa3]">
+                            <span
+                              className="h-1.5 w-1.5 rounded-[1px]"
                               style={{
-                                backgroundColor: m.highest_role_id
-                                  ? (roleColorMap.get(m.highest_role_id) ?? "#94a3b8")
-                                  : "#94a3b8",
+                                backgroundColor: divisionColorMap.get(m.division) ?? "#8f8a7f",
                               }}
                             />
-                            <span>{m.highest_role_name || "Unknown Rank"}</span>
-                            {isReadOnlyRole ? (
-                              <span
-                                title="Outside APPROVED_ROLE_IDS — view-only on web portal"
-                                className="font-mono text-[9px] uppercase tracking-wider text-[#858e9e]"
-                              >
-                                Read-only
-                              </span>
-                            ) : null}
+                            <span>{m.division}</span>
                           </span>
-                          {m.division ? (
-                            <span
-                              className="inline-flex items-center gap-1 rounded-full border bg-[#111318] px-2 py-0.5 font-mono text-[10px] text-[#f3f4f6]"
-                              style={{
-                                borderColor: `${divisionColorMap.get(m.division) ?? "#858e9e"}66`,
-                              }}
-                            >
-                              <span
-                                className="h-1.5 w-1.5 rounded-full"
-                                style={{
-                                  backgroundColor: divisionColorMap.get(m.division) ?? "#858e9e",
-                                }}
-                              />
-                              <span>{m.division}</span>
-                            </span>
-                          ) : null}
-                          {(m.strikeCount ?? 0) > 0 ? (
-                            <button
-                              type="button"
-                              onClick={() => setDisciplineTarget(m)}
-                              className="rounded-full border border-[#d94f56]/40 bg-[#d94f56]/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#e6787d]"
-                            >
-                              {formatCountLabel(m.strikeCount ?? 0, "Strike", "Strikes")}
-                            </button>
-                          ) : null}
-                          {(m.warningCount ?? 0) > 0 ? (
-                            <button
-                              type="button"
-                              onClick={() => setDisciplineTarget(m)}
-                              className="rounded-full border border-[#d99a2b]/40 bg-[#d99a2b]/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#ecc16b]"
-                            >
-                              {formatCountLabel(m.warningCount ?? 0, "Warn", "Warns")}
-                            </button>
-                          ) : null}
-                          {(m.commendationCount ?? 0) > 0 ? (
-                            <button
-                              type="button"
-                              onClick={() => setDisciplineTarget(m)}
-                              className="rounded-full border border-[#34a874]/40 bg-[#34a874]/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#7fd1aa]"
-                            >
-                              {formatCountLabel(m.commendationCount ?? 0, "Commend", "Commends")}
-                            </button>
-                          ) : null}
-                          <BotSyncBadge
-                            status={m.latestJob?.status}
-                            hasError={Boolean(m.latestJob?.last_error)}
-                          />
-                          {m.loa ? (
-                            <span className="rounded-full border border-[#d99a2b]/45 bg-[#d99a2b]/10 px-2 py-0.5 font-mono text-[10px] font-medium text-[#e7b455]">
-                              LOA until {m.loa.end_date}
-                            </span>
-                          ) : null}
-                        </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#858e9e]">
-                          <span>@{m.username}</span>
-                          <CopyIdButton value={m.user_id} label="Discord User ID" />
-                          {m.joined_at ? (
-                            <span>
-                              Joined <TimestampText iso={m.joined_at} mode="datetime" />
-                            </span>
-                          ) : null}
-                          {m.applicationId ? (
-                            <Link
-                              href={`/staff/applications/${m.applicationId}`}
-                              className="text-[#e7b455] hover:underline"
-                            >
-                              Dossier →
-                            </Link>
-                          ) : null}
-                        </div>
+                        ) : null}
+                        {(m.strikeCount ?? 0) > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => setDisciplineTarget(m)}
+                            className="text-[11px] font-medium text-[#d46a6a] hover:underline"
+                          >
+                            {formatCountLabel(m.strikeCount ?? 0, "Strike", "Strikes")}
+                          </button>
+                        ) : null}
+                        {(m.warningCount ?? 0) > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => setDisciplineTarget(m)}
+                            className="text-[11px] font-medium text-[#d1b470] hover:underline"
+                          >
+                            {formatCountLabel(m.warningCount ?? 0, "Warn", "Warns")}
+                          </button>
+                        ) : null}
+                        {(m.commendationCount ?? 0) > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => setDisciplineTarget(m)}
+                            className="text-[11px] font-medium text-[#a8b482] hover:underline"
+                          >
+                            {formatCountLabel(m.commendationCount ?? 0, "Commend", "Commends")}
+                          </button>
+                        ) : null}
+                        <BotSyncBadge
+                          status={m.latestJob?.status}
+                          hasError={Boolean(m.latestJob?.last_error)}
+                        />
+                        {m.loa ? (
+                          <span className="font-mono text-[11px] text-[#d1b470]">
+                            LOA until {m.loa.end_date}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#8f8a7f]">
+                        <span>@{m.username}</span>
+                        <CopyIdButton value={m.user_id} label="Discord User ID" />
+                        {m.joined_at ? (
+                          <span>
+                            Joined <TimestampText iso={m.joined_at} mode="datetime" />
+                          </span>
+                        ) : null}
+                        {m.applicationId ? (
+                          <Link
+                            href={`/staff/applications/${m.applicationId}`}
+                            className="font-sans text-xs text-[#d1b470] hover:underline"
+                          >
+                            Dossier →
+                          </Link>
+                        ) : null}
                       </div>
                     </div>
-
-                    {/* Mobile Collapsible Manage Toggle */}
-                    <button
-                      type="button"
-                      aria-expanded={isExpanded}
-                      onClick={() =>
-                        setExpandedUserIds((prev) => ({ ...prev, [m.user_id]: !prev[m.user_id] }))
-                      }
-                      className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg border border-[#232732] bg-[#111318] px-3 py-1.5 text-xs font-medium text-[#f3f4f6] md:hidden"
-                    >
-                      <span>Manage</span>
-                      {isExpanded ? (
-                        <ChevronUp className="h-3.5 w-3.5 text-[#858e9e]" />
-                      ) : (
-                        <ChevronDown className="h-3.5 w-3.5 text-[#858e9e]" />
-                      )}
-                    </button>
                   </div>
 
-                  {/* Row 2: Tidy Action Bar (always visible on md+, collapsible on mobile) */}
-                  <div
-                    className={`mt-3 border-t border-[#232732]/70 pt-3 ${
-                      isExpanded ? "flex" : "hidden md:flex"
-                    } flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between`}
+                  {/* Mobile Collapsible Manage Toggle */}
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    onClick={() =>
+                      setExpandedUserIds((prev) => ({ ...prev, [m.user_id]: !prev[m.user_id] }))
+                    }
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-[2px] border border-[#2c2b28] bg-transparent px-3 py-1.5 text-xs font-medium text-[#ece8df] md:hidden"
                   >
-                    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                      {divisions.length > 0 ? (
-                        <select
-                          aria-label={`Assign division for ${displayName}`}
-                          value={m.division ?? ""}
-                          disabled={isDivBusy}
-                          onChange={(e) => void handleSetDivision(m, e.target.value)}
-                          className="dossier-input min-h-[44px] w-full py-1.5 text-base sm:min-h-0 sm:w-auto sm:min-w-[140px] sm:text-xs"
-                        >
-                          <option value="">No division</option>
-                          {divisions.map((d) => (
-                            <option key={d.id} value={d.name}>
-                              {d.name}
-                            </option>
-                          ))}
-                        </select>
-                      ) : null}
+                    <span>Manage</span>
+                    {isExpanded ? (
+                      <ChevronUp className="h-3.5 w-3.5 text-[#8f8a7f]" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5 text-[#8f8a7f]" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
 
+                {/* Row 2: Action Row (always visible on md+, collapsible on mobile) */}
+                <div
+                  className={`mt-3 border-t border-[#2c2b28]/70 pt-3 ${
+                    isExpanded ? "flex" : "hidden md:flex"
+                  } flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between`}
+                >
+                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                    {divisions.length > 0 ? (
                       <select
-                        aria-label={`Change role for ${displayName}`}
-                        value={selectedRole}
-                        disabled={isRowBusy}
-                        onChange={(e) =>
-                          setSelectedRoleByUser((prev) => ({ ...prev, [m.user_id]: e.target.value }))
-                        }
-                        className="dossier-input min-h-[44px] w-full py-1.5 text-base sm:min-h-0 sm:w-auto sm:min-w-[155px] sm:text-xs"
+                        aria-label={`Assign division for ${displayName}`}
+                        value={m.division ?? ""}
+                        disabled={isDivBusy}
+                        onChange={(e) => void handleSetDivision(m, e.target.value)}
+                        className="dossier-input min-h-[44px] w-full py-1.5 text-base sm:min-h-0 sm:w-auto sm:min-w-[140px] sm:text-xs"
                       >
-                        <option value="">New rank…</option>
-                        {roles.map((r) => (
-                          <option
-                            key={r.role_id}
-                            value={r.role_id}
-                            disabled={r.role_id === m.highest_role_id}
-                          >
-                            {r.name}
-                            {r.role_id === m.highest_role_id ? " (Current)" : ""}
+                        <option value="">No division</option>
+                        {divisions.map((d) => (
+                          <option key={d.id} value={d.name}>
+                            {d.name}
                           </option>
                         ))}
                       </select>
+                    ) : null}
 
-                      <input
-                        type="text"
-                        aria-label={`Promotion note for ${displayName}`}
-                        value={reasonByUser[m.user_id] ?? ""}
-                        disabled={isRowBusy}
-                        onChange={(e) =>
-                          setReasonByUser((prev) => ({ ...prev, [m.user_id]: e.target.value }))
-                        }
-                        maxLength={500}
-                        placeholder="Optional note…"
-                        className="dossier-input min-h-[44px] w-full py-1.5 text-base sm:min-h-0 sm:w-40 sm:text-xs"
-                      />
+                    <select
+                      aria-label={`Change role for ${displayName}`}
+                      value={selectedRole}
+                      disabled={isRowBusy}
+                      onChange={(e) =>
+                        setSelectedRoleByUser((prev) => ({ ...prev, [m.user_id]: e.target.value }))
+                      }
+                      className="dossier-input min-h-[44px] w-full py-1.5 text-base sm:min-h-0 sm:w-auto sm:min-w-[155px] sm:text-xs"
+                    >
+                      <option value="">New rank…</option>
+                      {roles.map((r) => (
+                        <option
+                          key={r.role_id}
+                          value={r.role_id}
+                          disabled={r.role_id === m.highest_role_id}
+                        >
+                          {r.name}
+                          {r.role_id === m.highest_role_id ? " (Current)" : ""}
+                        </option>
+                      ))}
+                    </select>
 
-                      <button
-                        type="button"
-                        onClick={() => void handlePromote(m)}
-                        disabled={!selectedRole || isRowBusy}
-                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-3.5 py-1.5 text-xs font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0"
-                      >
-                        {isRowBusy ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        <span>Swap</span>
-                      </button>
-                    </div>
+                    <input
+                      type="text"
+                      aria-label={`Promotion note for ${displayName}`}
+                      value={reasonByUser[m.user_id] ?? ""}
+                      disabled={isRowBusy}
+                      onChange={(e) =>
+                        setReasonByUser((prev) => ({ ...prev, [m.user_id]: e.target.value }))
+                      }
+                      maxLength={500}
+                      placeholder="Optional note…"
+                      className="dossier-input min-h-[44px] w-full py-1.5 text-base sm:min-h-0 sm:w-40 sm:text-xs"
+                    />
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setDisciplineTarget(m)}
-                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#232732] bg-[#111318] px-3 py-1.5 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] sm:min-h-0 sm:flex-none"
-                      >
-                        <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Records</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCkError(null);
-                          setCkTarget(m);
-                        }}
-                        disabled={isRowBusy}
-                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#b43b40] bg-[#b43b40] px-3 py-1.5 text-xs font-semibold text-[#f3f4f6] hover:bg-[#c5444a] disabled:opacity-45 sm:min-h-0 sm:flex-none"
-                      >
-                        <UserX className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>CK</span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handlePromote(m)}
+                      disabled={!selectedRole || isRowBusy}
+                      className="dossier-btn-primary min-h-[44px] px-3.5 py-1.5 text-xs sm:min-h-[34px]"
+                    >
+                      {isRowBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      ) : null}
+                      <span>Swap</span>
+                    </button>
                   </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setDisciplineTarget(m)}
+                      className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[2px] border border-[#2c2b28] bg-transparent px-3 py-1.5 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] sm:min-h-[34px] sm:flex-none"
+                    >
+                      Records
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCkError(null);
+                        setCkTarget(m);
+                      }}
+                      disabled={isRowBusy}
+                      className="dossier-btn-danger min-h-[44px] flex-1 px-3.5 py-1.5 text-xs sm:min-h-[34px] sm:flex-none"
+                    >
+                      CK
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
 
       <ConfirmReasonModal
         open={ckTarget !== null}

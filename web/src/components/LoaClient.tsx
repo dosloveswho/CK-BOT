@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CalendarOff, Loader2, RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 import type {
   ApiErrorResponse,
   LoaMeResponse,
@@ -14,22 +14,22 @@ import { SkeletonList } from "./SkeletonList";
 import { TimestampText } from "./TimestampText";
 import { useToast } from "./ToastProvider";
 
-const STATUS_BADGE: Record<LoaStatus, { label: string; className: string }> = {
+const STATUS_STYLE: Record<LoaStatus, { label: string; className: string }> = {
   PENDING: {
-    label: "Pending Review",
-    className: "border-[#d99a2b]/35 bg-[#d99a2b]/10 text-[#e7b455]",
+    label: "Pending",
+    className: "border border-[#c4a35a]/50 text-[#d1b470]",
   },
   APPROVED: {
     label: "Approved",
-    className: "border-[#34a874]/35 bg-[#34a874]/10 text-[#7fd1aa]",
+    className: "text-[#a8b482]",
   },
   REJECTED: {
     label: "Rejected",
-    className: "border-[#b43b40]/50 bg-[#b43b40]/15 text-[#f0a5a8]",
+    className: "border border-[#9e3535]/60 text-[#d46a6a]",
   },
   CANCELLED: {
     label: "Cancelled",
-    className: "border-[#788296]/35 bg-[#788296]/10 text-[#9aa3b2]",
+    className: "text-[#8f8a7f]",
   },
 };
 
@@ -148,7 +148,7 @@ export function LoaClient({
       setStartDate("");
       setEndDate("");
       setReason("");
-      showToast("LOA request submitted for staff review.", "success");
+      showToast("LOA request submitted.", "success");
       await loadLoa();
     } catch {
       const msg = "Network error while submitting LOA request.";
@@ -192,18 +192,17 @@ export function LoaClient({
 
   if (!user) {
     return (
-      <section className="dossier-card mx-auto max-w-lg p-8 text-center sm:p-10">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[#232732] bg-[#171a21] text-[#d99a2b]">
-          <CalendarOff className="h-5 w-5" aria-hidden="true" />
-        </div>
-        <h1 className="mt-5 text-xl font-semibold text-[#f3f4f6]">Sign in for Leave of Absence</h1>
-        <p className="mt-2 text-sm leading-relaxed text-[#9aa3b2]">
-          Authenticate with Discord to submit or manage a leave of absence from {factionName}.
+      <section className="mx-auto max-w-md border-t border-b border-[#2c2b28] py-12 text-center">
+        <h1 className="font-display text-3xl font-bold tracking-tight text-[#ece8df]">
+          Sign in for Leave of Absence
+        </h1>
+        <p className="mt-3 text-sm leading-relaxed text-[#b4afa3]">
+          Sign in with Discord to request or manage a leave of absence from {factionName}.
         </p>
-        <div className="mt-6">
+        <div className="mt-7">
           <a
             href="/api/auth/login?next=/loa"
-            className="dossier-btn-primary min-h-[44px] w-full px-5 text-sm sm:w-auto"
+            className="dossier-btn-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2.5 px-6 py-2.5 text-sm font-semibold sm:w-auto"
           >
             <DiscordMark className="h-4 w-4" />
             <span>Sign in with Discord</span>
@@ -214,21 +213,21 @@ export function LoaClient({
   }
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-8">
+      <header className="flex flex-col gap-3 border-b border-[#2c2b28] pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-            {factionName} · Member Portal
-          </p>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-[#ece8df] sm:text-4xl">
             Leave of Absence
           </h1>
+          <p className="mt-1 text-sm text-[#b4afa3]">
+            Let staff know when you&apos;ll be away (up to 90 days).
+          </p>
         </div>
         <button
           type="button"
           onClick={() => void loadLoa()}
           disabled={loading}
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3.5 text-xs font-medium text-[#b4afa3] hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px]"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
           <span>Refresh</span>
@@ -240,58 +239,59 @@ export function LoaClient({
       {loading && !data ? (
         <SkeletonList rows={3} />
       ) : data && !data.isGuildMember ? (
-        <section className="dossier-card p-8 text-center">
-          <AlertTriangle className="mx-auto h-8 w-8 text-[#d99a2b]" aria-hidden="true" />
-          <h2 className="mt-3 text-lg font-semibold text-[#f3f4f6]">Join the Discord Server First</h2>
-          <p className="mt-2 text-sm text-[#9aa3b2]">
+        <section className="border-l-2 border-[#c4a35a] pl-5 py-1">
+          <h2 className="font-display text-2xl font-bold text-[#ece8df]">
+            Join the Discord server first
+          </h2>
+          <p className="mt-2 text-sm text-[#b4afa3]">
             We could not verify your membership in the {factionName} Discord server.
           </p>
         </section>
       ) : data?.active ? (
-        <section className="dossier-card space-y-4 p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#232732] pb-4">
+        <section className="space-y-5 border-l-2 border-[#c4a35a] pl-5 py-1">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <span
-                className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE[data.active.status].className}`}
+                className={`inline-block rounded-[2px] px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide ${STATUS_STYLE[data.active.status].className}`}
               >
-                {STATUS_BADGE[data.active.status].label}
+                {STATUS_STYLE[data.active.status].label}
               </span>
-              <h2 className="mt-2.5 font-mono text-lg font-semibold text-[#f3f4f6]">
+              <h2 className="mt-2 font-mono text-lg font-medium text-[#ece8df]">
                 {data.active.start_date} → {data.active.end_date}
               </h2>
               {durationDays(data.active.start_date, data.active.end_date) !== null ? (
-                <p className="mt-0.5 font-mono text-xs text-[#858e9e]">
-                  {durationDays(data.active.start_date, data.active.end_date)} day(s) total
+                <p className="mt-0.5 font-mono text-xs text-[#8f8a7f]">
+                  {durationDays(data.active.start_date, data.active.end_date)} day(s)
                 </p>
               ) : null}
             </div>
             <TimestampText
               iso={data.active.created_at}
               mode="relative"
-              className="font-mono text-[11px] text-[#858e9e]"
+              className="font-mono text-[11px] text-[#8f8a7f]"
             />
           </div>
 
-          <p className="whitespace-pre-wrap break-words rounded-lg border border-[#232732] bg-[#171a21]/70 px-4 py-3 text-sm leading-relaxed text-[#c9d1df]">
+          <p className="max-w-2xl whitespace-pre-wrap break-words text-sm leading-relaxed text-[#ece8df]">
             {data.active.reason}
           </p>
 
           {data.active.review_note ? (
-            <p className="text-xs text-[#9aa3b2]">
-              <span className="font-medium text-[#f3f4f6]">Staff Note: </span>
+            <p className="text-xs text-[#b4afa3]">
+              <span className="font-medium text-[#ece8df]">Staff note: </span>
               {data.active.review_note}
             </p>
           ) : null}
 
-          <div className="border-t border-[#232732] pt-4">
+          <div className="border-t border-[#2c2b28] pt-4">
             {confirmCancel ? (
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="text-xs text-[#e7b455]">Cancel this LOA request?</span>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-xs text-[#d1b470]">Cancel this LOA?</span>
                 <button
                   type="button"
                   disabled={cancelling}
                   onClick={() => setConfirmCancel(false)}
-                  className="inline-flex min-h-[40px] items-center rounded-lg border border-[#232732] bg-[#171a21] px-3.5 text-xs font-medium text-[#9aa3b2] hover:text-[#f3f4f6] sm:min-h-[36px]"
+                  className="inline-flex min-h-[40px] items-center rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3.5 text-xs font-medium text-[#b4afa3] hover:text-[#ece8df] sm:min-h-[36px]"
                 >
                   Keep LOA
                 </button>
@@ -299,7 +299,7 @@ export function LoaClient({
                   type="button"
                   disabled={cancelling}
                   onClick={() => void handleCancel(data.active!.id)}
-                  className="dossier-btn-danger min-h-[40px] px-4 text-xs sm:min-h-[36px]"
+                  className="dossier-btn-danger inline-flex min-h-[40px] items-center gap-1.5 px-4 text-xs sm:min-h-[36px]"
                 >
                   {cancelling ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -311,7 +311,7 @@ export function LoaClient({
               <button
                 type="button"
                 onClick={() => setConfirmCancel(true)}
-                className="inline-flex min-h-[44px] items-center rounded-lg border border-[#b43b40]/55 bg-[#b43b40]/15 px-4 text-xs font-semibold text-[#f3c4c6] transition-colors hover:bg-[#b43b40]/25 sm:min-h-[38px]"
+                className="dossier-btn-danger inline-flex min-h-[44px] items-center px-4 text-xs font-semibold sm:min-h-[38px]"
               >
                 Cancel Request
               </button>
@@ -319,19 +319,12 @@ export function LoaClient({
           </div>
         </section>
       ) : (
-        <form onSubmit={handleSubmit} className="dossier-card space-y-5 p-6">
-          <div className="border-b border-[#232732] pb-3.5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#858e9e]">
-              New Request
-            </p>
-            <h2 className="mt-1 text-base font-semibold text-[#f3f4f6]">
-              Request Leave of Absence
-            </h2>
-          </div>
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <h2 className="font-display text-2xl font-bold text-[#ece8df]">New Request</h2>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="loa-start" className="mb-1.5 block text-xs font-medium text-[#f3f4f6]">
+              <label htmlFor="loa-start" className="mb-1.5 block text-xs font-medium text-[#ece8df]">
                 Start Date
               </label>
               <input
@@ -346,7 +339,7 @@ export function LoaClient({
             </div>
 
             <div>
-              <label htmlFor="loa-end" className="mb-1.5 block text-xs font-medium text-[#f3f4f6]">
+              <label htmlFor="loa-end" className="mb-1.5 block text-xs font-medium text-[#ece8df]">
                 End Date
               </label>
               <input
@@ -362,18 +355,20 @@ export function LoaClient({
           </div>
 
           {spanDays !== null ? (
-            <p className={`font-mono text-xs ${spanDays > 90 ? "text-[#e6787d]" : "text-[#858e9e]"}`}>
+            <p className={`font-mono text-xs ${spanDays > 90 ? "text-[#d46a6a]" : "text-[#8f8a7f]"}`}>
               Duration: {spanDays} day{spanDays === 1 ? "" : "s"}
-              {spanDays > 90 ? " (max 90 days)" : ""}
+              {spanDays > 90 ? " (max 90)" : ""}
             </p>
           ) : null}
 
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label htmlFor="loa-reason" className="text-xs font-medium text-[#f3f4f6]">
+              <label htmlFor="loa-reason" className="text-xs font-medium text-[#ece8df]">
                 Reason
               </label>
-              <span className="font-mono text-[11px] text-[#858e9e]">{reason.trim().length} / 500</span>
+              <span className="font-mono text-[11px] text-[#8f8a7f] tabular-nums">
+                {reason.trim().length}/500
+              </span>
             </div>
             <textarea
               id="loa-reason"
@@ -382,7 +377,7 @@ export function LoaClient({
               required
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Briefly let staff know why you will be away…"
+              placeholder="Briefly let staff know why you will be away."
               className="dossier-input resize-y"
             />
           </div>
@@ -390,42 +385,40 @@ export function LoaClient({
           <button
             type="submit"
             disabled={submitting || !startDate || !endDate || !reason.trim()}
-            className="dossier-btn-primary min-h-[44px] w-full px-5 text-sm sm:w-auto sm:text-xs"
+            className="dossier-btn-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2 px-6 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-            <span>Submit LOA Request</span>
+            <span>Submit Request</span>
           </button>
         </form>
       )}
 
       {data && data.past.length > 0 ? (
-        <section className="dossier-card p-6">
-          <h2 className="mb-4 border-b border-[#232732] pb-3 text-base font-semibold text-[#f3f4f6]">
-            Past LOA Requests
-          </h2>
-          <div className="space-y-2.5">
+        <section className="border-t border-[#2c2b28] pt-6">
+          <h2 className="font-display text-2xl font-bold text-[#ece8df]">Past Requests</h2>
+          <div className="mt-3 divide-y divide-[#2c2b28] border-t border-b border-[#2c2b28]">
             {data.past.map((req) => (
               <article
                 key={req.id}
-                className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-[#232732] bg-[#171a21]/60 px-4 py-3"
+                className="flex flex-wrap items-start justify-between gap-3 py-3.5"
               >
                 <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-medium text-[#f3f4f6]">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="font-mono text-xs font-medium text-[#ece8df]">
                       {req.start_date} → {req.end_date}
                     </span>
                     <span
-                      className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${STATUS_BADGE[req.status].className}`}
+                      className={`inline-block rounded-[2px] px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide ${STATUS_STYLE[req.status].className}`}
                     >
-                      {STATUS_BADGE[req.status].label}
+                      {STATUS_STYLE[req.status].label}
                     </span>
                   </div>
-                  <p className="whitespace-pre-wrap break-words text-xs text-[#9aa3b2]">
+                  <p className="whitespace-pre-wrap break-words text-xs text-[#b4afa3]">
                     {req.reason}
                   </p>
                   {req.review_note ? (
-                    <p className="text-xs text-[#c9d1df]">
-                      <span className="font-medium text-[#f3f4f6]">Staff Note: </span>
+                    <p className="text-xs text-[#b4afa3]">
+                      <span className="font-medium text-[#ece8df]">Staff note: </span>
                       {req.review_note}
                     </p>
                   ) : null}
@@ -433,7 +426,7 @@ export function LoaClient({
                 <TimestampText
                   iso={req.reviewed_at || req.created_at}
                   mode="datetime"
-                  className="shrink-0 font-mono text-[11px] text-[#858e9e]"
+                  className="shrink-0 font-mono text-[11px] text-[#8f8a7f]"
                 />
               </article>
             ))}

@@ -2,20 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertCircle,
-  AlertTriangle,
-  Check,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   ExternalLink,
-  FileText,
-  History,
   Loader2,
   RefreshCw,
-  ShieldAlert,
-  Trash2,
 } from "lucide-react";
 import {
   CK_AGREEMENT_ACKNOWLEDGMENT,
@@ -177,15 +168,15 @@ function LengthCounter({
     <span
       className={`font-mono text-[11px] tabular-nums ${
         tooLong
-          ? "text-[#e6787d]"
+          ? "text-[#d46a6a]"
           : len > 0 && !meetsMin
-            ? "text-[#e7b455]"
+            ? "text-[#d1b470]"
             : meetsMin
-              ? "text-[#59c191]"
-              : "text-[#858e9e]"
+              ? "text-[#a8b482]"
+              : "text-[#8f8a7f]"
       }`}
     >
-      {len} / {max}
+      {len}/{max}
       {len > 0 && !meetsMin ? ` (min ${min})` : ""}
     </span>
   );
@@ -286,7 +277,6 @@ export function ApplyPortalClient({
           hydratedForUserRef.current !== user.userId
         ) {
           const localDraft = readLocalDraft(user.userId);
-          // Prefer server draft values when present; fall back gracefully to localStorage for older 4-field backends.
           const serverDraft = data.draft;
           const nextForm: FormState = {
             characterName: serverDraft?.character_name || localDraft.characterName || "",
@@ -319,7 +309,7 @@ export function ApplyPortalClient({
         }
         if (options?.notify) showToast("Application status refreshed.", "info");
       } catch {
-        setLoadError("Network error while loading your dossier. Please try again.");
+        setLoadError("Network error while loading your application. Please try again.");
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -357,7 +347,6 @@ export function ApplyPortalClient({
     currentDraftSnapshot,
   ]);
 
-  // Warn before closing tab if changes haven't finished syncing.
   useEffect(() => {
     if (!isDirtyUnsaved) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -459,7 +448,6 @@ export function ApplyPortalClient({
     return { state: "mismatch" as const, expected: cleanedName };
   }, [form.characterName, form.signature]);
 
-  // Section completion progress for the compact sticky bar.
   const sectionProgress = useMemo(() => {
     const charAge = Number(form.characterAge);
     const oocAge = Number(form.oocAge);
@@ -548,7 +536,7 @@ export function ApplyPortalClient({
         el?.scrollIntoView({ behavior: "smooth", block: "center" });
         el?.focus({ preventScroll: true });
       }
-      setSubmitError("Please fix the highlighted fields before submitting your dossier.");
+      setSubmitError("Fix the highlighted fields before submitting.");
       showToast("Fix highlighted fields before submitting.", "error");
       return;
     }
@@ -569,7 +557,7 @@ export function ApplyPortalClient({
       }
 
       if (res.status === 409) {
-        showToast("You already have an active pending application.", "info");
+        showToast("You already have a pending application.", "info");
         await fetchPortalState({ silent: true, hydrateDraft: false });
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
@@ -580,7 +568,7 @@ export function ApplyPortalClient({
         if (res.status === 403 && payload?.code === "NOT_GUILD_MEMBER") {
           setIsGuildMember(false);
         }
-        const msg = payload?.error || "Submission failed. Please check your answers and try again.";
+        const msg = payload?.error || "Submission failed. Check your answers and try again.";
         setSubmitError(msg);
         showToast(msg, "error");
         return;
@@ -594,7 +582,7 @@ export function ApplyPortalClient({
       setDraftState("idle");
       setDraftSavedAt(null);
       setActiveApplication(data.application);
-      showToast("Application submitted! Staff have been notified.", "success");
+      showToast("Application submitted. Staff have been notified.", "success");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       const msg = "Network error while submitting your application. Please try again.";
@@ -607,55 +595,45 @@ export function ApplyPortalClient({
 
   if (!user) {
     return (
-      <section className="dossier-card mx-auto max-w-lg p-8 text-center sm:p-10">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[#232732] bg-[#171a21] text-[#d99a2b]">
-          <FileText className="h-5 w-5" aria-hidden="true" />
-        </div>
-        <h1 className="mt-5 text-xl font-semibold tracking-tight text-[#f3f4f6]">
-          Sign in to Apply
+      <section className="mx-auto max-w-md border-t border-b border-[#2c2b28] py-12 text-center">
+        <h1 className="font-display text-3xl font-bold tracking-tight text-[#ece8df]">
+          Sign in to apply
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-[#9aa3b2]">
-          Authenticate with Discord to access the {factionName} recruitment dossier, save your
-          draft automatically across devices, and track your application status.
+        <p className="mt-3 text-sm leading-relaxed text-[#b4afa3]">
+          Sign in with Discord to fill out your {factionName} application, keep drafts synced, and
+          check your review status.
         </p>
         <div className="mt-7">
           <a
             href="/api/auth/login?next=/apply"
-            className="inline-flex min-h-[44px] items-center justify-center gap-2.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-5 py-2.5 text-sm font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5e7eb]"
+            className="dossier-btn-primary inline-flex min-h-[44px] items-center justify-center gap-2.5 px-6 py-2.5 text-sm font-semibold"
           >
             <DiscordMark className="h-4 w-4" />
             <span>Sign in with Discord</span>
           </a>
         </div>
-        <p className="mt-4 font-mono text-[11px] text-[#858e9e]">
-          READS IDENTITY &amp; SERVER MEMBERSHIP ONLY
+        <p className="mt-4 text-xs text-[#8f8a7f]">
+          Reads your Discord identity and server membership only.
         </p>
       </section>
     );
   }
 
   if (loading) {
-    return (
-      <div className="dossier-card p-6">
-        <SkeletonList rows={6} />
-      </div>
-    );
+    return <SkeletonList rows={6} />;
   }
 
   if (loadError) {
     return (
-      <section className="dossier-card mx-auto max-w-lg p-8 text-center">
-        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-[#d94f56]/35 bg-[#d94f56]/10 text-[#e6787d]">
-          <AlertCircle className="h-5 w-5" aria-hidden="true" />
-        </div>
-        <h1 className="mt-4 text-lg font-semibold text-[#f3f4f6]">Unable to Load Dossier</h1>
-        <p className="mt-2 text-sm text-[#9aa3b2]">{loadError}</p>
+      <section className="mx-auto max-w-md border-t border-b border-[#2c2b28] py-12 text-center">
+        <h1 className="font-display text-2xl font-bold text-[#ece8df]">Could not load page</h1>
+        <p className="mt-2 text-sm text-[#b4afa3]">{loadError}</p>
         <button
           type="button"
           onClick={() => void fetchPortalState({ hydrateDraft: true })}
-          className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-4 py-2 text-sm font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5e7eb]"
+          className="dossier-btn-primary mt-6 inline-flex min-h-[44px] items-center gap-2 px-5 py-2 text-sm font-semibold"
         >
-          <RefreshCw className="h-4 w-4" />
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
           <span>Retry</span>
         </button>
       </section>
@@ -664,215 +642,182 @@ export function ApplyPortalClient({
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-col gap-3 border-b border-[#2c2b28] pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-            Applicant Portal · Agreement {formatAgreementVersion(agreementVersion)}
-          </p>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
-            {activeApplication ? "Application Status" : "Recruitment Dossier"}
+          <h1 className="font-display text-3xl font-bold tracking-tight text-[#ece8df] sm:text-4xl">
+            {activeApplication ? "Application Status" : "Apply"}
           </h1>
+          <p className="mt-1 text-xs text-[#8f8a7f]">
+            CK Agreement{" "}
+            <span className="font-mono text-[#b4afa3]">
+              {formatAgreementVersion(agreementVersion)}
+            </span>
+          </p>
         </div>
         <button
           type="button"
           onClick={() => void fetchPortalState({ silent: true, hydrateDraft: false, notify: true })}
           disabled={refreshing}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-0"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3.5 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px]"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-          <span>Refresh Status</span>
+          <span>Refresh</span>
         </button>
       </header>
 
       {!isGuildMember ? (
-        <section className="dossier-card border-[#d99a2b]/35 bg-[#111318] p-6 sm:p-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#d99a2b]/35 bg-[#d99a2b]/10 text-[#e7b455]">
-              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-semibold text-[#f3f4f6]">
-                Join the Discord Server First
-              </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#9aa3b2]">
-                Your Discord account (<span className="font-mono text-[#f3f4f6]">@{user.username}</span>)
-                is not currently a member of the {factionName} Discord server. Please join the
-                server before submitting an application, then refresh your membership status.
-              </p>
-              <div className="mt-5 flex flex-wrap items-center gap-3">
-                {inviteUrl ? (
-                  <a
-                    href={inviteUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-4 py-2 text-sm font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb]"
-                  >
-                    <span>Join Discord</span>
-                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => void fetchPortalState({ silent: true, hydrateDraft: true })}
-                  disabled={refreshing}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#343b4a] bg-[#171a21] px-4 py-2 text-sm font-medium text-[#f3f4f6] transition-colors hover:bg-[#1e222b] disabled:opacity-50"
-                >
-                  <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-                  <span>Refresh Status</span>
-                </button>
-              </div>
-            </div>
+        <section className="space-y-4 border-l-2 border-[#c4a35a] pl-5 py-1">
+          <h2 className="font-display text-2xl font-bold text-[#ece8df]">
+            Join the Discord server first
+          </h2>
+          <p className="max-w-xl text-sm leading-relaxed text-[#b4afa3]">
+            Your Discord account (<span className="font-mono text-[#ece8df]">@{user.username}</span>)
+            is not in the {factionName} server right now. Join the server, then refresh your status.
+          </p>
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            {inviteUrl ? (
+              <a
+                href={inviteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="dossier-btn-primary inline-flex min-h-[44px] items-center gap-2 px-5 py-2 text-sm font-semibold sm:min-h-[38px]"
+              >
+                <span>Join Discord</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => void fetchPortalState({ silent: true, hydrateDraft: true })}
+              disabled={refreshing}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-4 py-2 text-sm font-medium text-[#ece8df] hover:border-[#45433e] disabled:opacity-50 sm:min-h-[38px]"
+            >
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+              <span>Refresh Status</span>
+            </button>
           </div>
         </section>
       ) : activeApplication ? (
         <ActiveApplicationTracker application={activeApplication} />
       ) : blockedReason ? (
-        <section className="dossier-card border-[#d94f56]/40 bg-[#111318] p-8">
-          <div className="flex items-start gap-4">
-            <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-[#e6787d]" aria-hidden="true" />
-            <div>
-              <h2 className="text-lg font-semibold text-[#f3f4f6]">Unable to Apply</h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#9aa3b2]">
-                Your account is currently blocked from submitting an application: {blockedReason}
-              </p>
-            </div>
-          </div>
+        <section className="border-l-2 border-[#9e3535] pl-5 py-1">
+          <h2 className="font-display text-2xl font-bold text-[#ece8df]">Unable to apply</h2>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#b4afa3]">
+            Your account is blocked from applying: {blockedReason}
+          </p>
         </section>
       ) : !recruitmentOpen ? (
-        <section className="dossier-card border-[#d99a2b]/35 bg-[#111318] p-8">
-          <div className="flex items-start gap-4">
-            <Clock className="mt-0.5 h-6 w-6 shrink-0 text-[#e7b455]" aria-hidden="true" />
-            <div>
-              <h2 className="text-lg font-semibold text-[#f3f4f6]">Recruitment is Currently Closed</h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#9aa3b2]">
-                {recruitmentClosedMessage ||
-                  "Applications are temporarily paused. Please check back later."}
-              </p>
-            </div>
-          </div>
+        <section className="border-l-2 border-[#c4a35a] pl-5 py-1">
+          <h2 className="font-display text-2xl font-bold text-[#ece8df]">
+            Recruitment is closed
+          </h2>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#b4afa3]">
+            {recruitmentClosedMessage ||
+              "Applications are paused right now. Check back later."}
+          </p>
         </section>
       ) : cooldownUntil ? (
-        <section className="dossier-card border-[#d99a2b]/35 bg-[#111318] p-8">
-          <div className="flex items-start gap-4">
-            <Clock className="mt-0.5 h-6 w-6 shrink-0 text-[#e7b455]" aria-hidden="true" />
-            <div>
-              <h2 className="text-lg font-semibold text-[#f3f4f6]">Reapply Cooldown Active</h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#9aa3b2]">
-                You can submit a new application{" "}
-                <TimestampText iso={cooldownUntil} mode="relative" /> (
-                <TimestampText iso={cooldownUntil} mode="datetime" />).
-              </p>
-            </div>
-          </div>
+        <section className="border-l-2 border-[#c4a35a] pl-5 py-1">
+          <h2 className="font-display text-2xl font-bold text-[#ece8df]">
+            Cooldown active
+          </h2>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#b4afa3]">
+            You can submit a new application{" "}
+            <TimestampText iso={cooldownUntil} mode="relative" /> (
+            <TimestampText iso={cooldownUntil} mode="datetime" />).
+          </p>
         </section>
       ) : (
-        <form onSubmit={handleSubmit} noValidate className="space-y-6">
-          {/* Sticky Section Progress + Draft Status Strip */}
-          <div className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#232732] bg-[#111318]/95 px-4 py-2.5 backdrop-blur-md">
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+        <form onSubmit={handleSubmit} noValidate className="space-y-10">
+          {/* Flat Underline Step Bar + Draft Controls */}
+          <div className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-[#2c2b28] bg-[#111110]/95 py-2.5 backdrop-blur-md">
+            <nav aria-label="Form sections" className="flex items-center gap-5 text-xs font-medium">
               {(
                 [
-                  { href: "#sec-identity", label: "01 Identity", done: sectionProgress.sec1Done },
-                  { href: "#sec-questionnaire", label: "02 Form", done: sectionProgress.sec2Done },
-                  { href: "#sec-agreement", label: "03 Sign", done: sectionProgress.sec3Done },
+                  { href: "#sec-identity", label: "Identity", done: sectionProgress.sec1Done },
+                  { href: "#sec-questionnaire", label: "Questions", done: sectionProgress.sec2Done },
+                  { href: "#sec-agreement", label: "CK Agreement", done: sectionProgress.sec3Done },
                 ] as const
               ).map((step) => (
                 <a
                   key={step.href}
                   href={step.href}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 transition-colors ${
+                  className={`border-b-2 pb-1 transition-colors ${
                     step.done
-                      ? "border-[#34a874]/40 bg-[#34a874]/12 text-[#7fd1aa]"
-                      : "border-[#232732] bg-[#171a21] text-[#858e9e] hover:text-[#f3f4f6]"
+                      ? "border-[#8d9968] text-[#a8b482]"
+                      : "border-transparent text-[#8f8a7f] hover:text-[#ece8df]"
                   }`}
                 >
-                  {step.done ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
-                  <span>{step.label}</span>
+                  {step.label}
                 </a>
               ))}
-            </div>
+            </nav>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1.5 text-xs text-[#9aa3b2]">
+            <div className="flex flex-wrap items-center gap-4 text-xs">
+              <span className="text-[#8f8a7f]">
                 {draftState === "saving" ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d99a2b]" />
-                    <span>Saving…</span>
-                  </>
+                  "Saving draft…"
                 ) : draftState === "saved" ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-[#59c191]" />
-                    <span>
-                      Draft synced
-                      {draftSavedAt ? (
-                        <span className="hidden text-[#858e9e] sm:inline">
-                          {" "}
-                          · <TimestampText iso={draftSavedAt} mode="relative" />
-                        </span>
-                      ) : null}
-                    </span>
+                    Draft saved
+                    {draftSavedAt ? (
+                      <span className="hidden sm:inline">
+                        {" "}
+                        · <TimestampText iso={draftSavedAt} mode="relative" className="font-mono" />
+                      </span>
+                    ) : null}
                   </>
                 ) : draftState === "error" ? (
-                  <>
-                    <AlertCircle className="h-3.5 w-3.5 text-[#e6787d]" />
-                    <span className="text-[#e6787d]">Saved locally</span>
-                  </>
+                  <span className="text-[#d1b470]">Saved locally</span>
                 ) : (
-                  <span className="hidden text-[#858e9e] sm:inline">Auto-saves all fields</span>
+                  <span className="hidden sm:inline">Auto-saves as you type</span>
                 )}
-              </div>
+              </span>
 
               {confirmClearDraft ? (
-                <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#b43b40]/50 bg-[#b43b40]/15 px-2.5 py-1 text-xs">
+                <span className="inline-flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => void handleClearDraft()}
                     disabled={clearingDraft}
-                    className="font-semibold text-[#f3f4f6] hover:underline disabled:opacity-50"
+                    className="font-semibold text-[#d46a6a] hover:underline disabled:opacity-50"
                   >
-                    {clearingDraft ? "Clearing…" : "Confirm Clear"}
+                    {clearingDraft ? "Clearing…" : "Confirm clear"}
                   </button>
-                  <span className="text-[#858e9e]">·</span>
                   <button
                     type="button"
                     disabled={clearingDraft}
                     onClick={() => setConfirmClearDraft(false)}
-                    className="text-[#9aa3b2] hover:text-[#f3f4f6]"
+                    className="text-[#8f8a7f] hover:text-[#ece8df]"
                   >
                     Cancel
                   </button>
-                </div>
+                </span>
               ) : (
                 <button
                   type="button"
                   onClick={() => setConfirmClearDraft(true)}
                   disabled={clearingDraft || submitting}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#232732] bg-[#171a21] px-2.5 py-1 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#d94f56]/40 hover:text-[#e6787d] disabled:opacity-50 sm:min-h-0"
+                  className="min-h-[36px] text-[#8f8a7f] underline-offset-4 transition-colors hover:text-[#d46a6a] hover:underline disabled:opacity-50 sm:min-h-0"
                 >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Clear Draft</span>
+                  Clear draft
                 </button>
               )}
             </div>
           </div>
 
-          {/* Section 1: Character Identity */}
-          <section id="sec-identity" className="dossier-card scroll-mt-32 p-5 sm:p-7">
-            <div className="mb-5 border-b border-[#232732] pb-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#858e9e]">
-                01 / Identity
-              </p>
-              <h2 className="mt-1 text-lg font-semibold text-[#f3f4f6]">Character &amp; Age</h2>
-            </div>
+          {/* Section 1: Identity */}
+          <section id="sec-identity" className="scroll-mt-32 space-y-5">
+            <h2 className="font-display text-2xl font-bold text-[#ece8df]">Character &amp; Age</h2>
 
             <div className="grid gap-5 sm:grid-cols-4">
               <div className="sm:col-span-2">
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <label
                     htmlFor={FIELD_DOM_IDS.characterName}
-                    className="text-xs font-medium text-[#f3f4f6]"
+                    className="text-xs font-medium text-[#ece8df]"
                   >
-                    Character Name <span className="text-[#e6787d]">*</span>
+                    Character Name <span className="text-[#d46a6a]">*</span>
                   </label>
                   <LengthCounter
                     value={form.characterName}
@@ -889,19 +834,19 @@ export function ApplyPortalClient({
                   onChange={(e) => updateField("characterName", e.target.value)}
                   disabled={submitting}
                   placeholder="First Last"
-                  className={`dossier-input min-h-[44px] sm:min-h-0 ${fieldErrors.characterName ? "dossier-input-error" : ""}`}
+                  className={`dossier-input min-h-[44px] sm:min-h-0 ${fieldErrors.characterName ? "border-[#d46a6a]" : ""}`}
                 />
                 {fieldErrors.characterName ? (
-                  <p className="mt-1.5 text-xs text-[#e6787d]">{fieldErrors.characterName}</p>
+                  <p className="mt-1.5 text-xs text-[#d46a6a]">{fieldErrors.characterName}</p>
                 ) : null}
               </div>
 
               <div>
                 <label
                   htmlFor={FIELD_DOM_IDS.characterAge}
-                  className="mb-1.5 block text-xs font-medium text-[#f3f4f6]"
+                  className="mb-1.5 block text-xs font-medium text-[#ece8df]"
                 >
-                  IC Age <span className="text-[#e6787d]">*</span>
+                  IC Age <span className="text-[#d46a6a]">*</span>
                 </label>
                 <input
                   id={FIELD_DOM_IDS.characterAge}
@@ -915,21 +860,21 @@ export function ApplyPortalClient({
                   }
                   disabled={submitting}
                   placeholder="18–99"
-                  className={`dossier-input min-h-[44px] font-mono sm:min-h-0 ${fieldErrors.characterAge ? "dossier-input-error" : ""}`}
+                  className={`dossier-input min-h-[44px] font-mono sm:min-h-0 ${fieldErrors.characterAge ? "border-[#d46a6a]" : ""}`}
                 />
                 {fieldErrors.characterAge ? (
-                  <p className="mt-1.5 text-xs text-[#e6787d]">{fieldErrors.characterAge}</p>
+                  <p className="mt-1.5 text-xs text-[#d46a6a]">{fieldErrors.characterAge}</p>
                 ) : (
-                  <p className="mt-1.5 font-mono text-[11px] text-[#858e9e]">Range 18–99</p>
+                  <p className="mt-1.5 font-mono text-[11px] text-[#8f8a7f]">18–99</p>
                 )}
               </div>
 
               <div>
                 <label
                   htmlFor={FIELD_DOM_IDS.oocAge}
-                  className="mb-1.5 block text-xs font-medium text-[#f3f4f6]"
+                  className="mb-1.5 block text-xs font-medium text-[#ece8df]"
                 >
-                  OOC Age <span className="text-[#e6787d]">*</span>
+                  OOC Age <span className="text-[#d46a6a]">*</span>
                 </label>
                 <input
                   id={FIELD_DOM_IDS.oocAge}
@@ -941,36 +886,34 @@ export function ApplyPortalClient({
                   onChange={(e) => updateField("oocAge", e.target.value.replace(/[^\d]/g, ""))}
                   disabled={submitting}
                   placeholder="16–99"
-                  className={`dossier-input min-h-[44px] font-mono sm:min-h-0 ${fieldErrors.oocAge ? "dossier-input-error" : ""}`}
+                  className={`dossier-input min-h-[44px] font-mono sm:min-h-0 ${fieldErrors.oocAge ? "border-[#d46a6a]" : ""}`}
                 />
                 {fieldErrors.oocAge ? (
-                  <p className="mt-1.5 text-xs text-[#e6787d]">{fieldErrors.oocAge}</p>
+                  <p className="mt-1.5 text-xs text-[#d46a6a]">{fieldErrors.oocAge}</p>
                 ) : (
-                  <p className="mt-1.5 font-mono text-[11px] text-[#858e9e]">Range 16–99</p>
+                  <p className="mt-1.5 font-mono text-[11px] text-[#8f8a7f]">16–99</p>
                 )}
               </div>
             </div>
           </section>
 
-          {/* Section 2: Roleplay Questionnaire */}
-          <section id="sec-questionnaire" className="dossier-card scroll-mt-32 p-5 sm:p-7">
-            <div className="mb-5 border-b border-[#232732] pb-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#858e9e]">
-                02 / Questionnaire
-              </p>
-              <h2 className="mt-1 text-lg font-semibold text-[#f3f4f6]">
-                Experience &amp; Suitability
-              </h2>
-            </div>
+          {/* Section 2: Questions */}
+          <section
+            id="sec-questionnaire"
+            className="scroll-mt-32 space-y-5 border-t border-[#2c2b28] pt-8"
+          >
+            <h2 className="font-display text-2xl font-bold text-[#ece8df]">
+              Experience &amp; Suitability
+            </h2>
 
             <div className="space-y-5">
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <label
                     htmlFor={FIELD_DOM_IDS.factionExperience}
-                    className="text-xs font-medium text-[#f3f4f6]"
+                    className="text-xs font-medium text-[#ece8df]"
                   >
-                    Previous Faction / Gang Experience <span className="text-[#e6787d]">*</span>
+                    Previous Faction / Gang Experience <span className="text-[#d46a6a]">*</span>
                   </label>
                   <LengthCounter
                     value={form.factionExperience}
@@ -985,11 +928,11 @@ export function ApplyPortalClient({
                   value={form.factionExperience}
                   onChange={(e) => updateField("factionExperience", e.target.value)}
                   disabled={submitting}
-                  placeholder="List past factions or gangs, roles held, or write 'None' if this is your first."
-                  className={`dossier-input resize-y ${fieldErrors.factionExperience ? "dossier-input-error" : ""}`}
+                  placeholder="List past factions or gangs and roles held, or write 'None'."
+                  className={`dossier-input resize-y ${fieldErrors.factionExperience ? "border-[#d46a6a]" : ""}`}
                 />
                 {fieldErrors.factionExperience ? (
-                  <p className="mt-1.5 text-xs text-[#e6787d]">{fieldErrors.factionExperience}</p>
+                  <p className="mt-1.5 text-xs text-[#d46a6a]">{fieldErrors.factionExperience}</p>
                 ) : null}
               </div>
 
@@ -997,9 +940,9 @@ export function ApplyPortalClient({
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <label
                     htmlFor={FIELD_DOM_IDS.applicationReason}
-                    className="text-xs font-medium text-[#f3f4f6]"
+                    className="text-xs font-medium text-[#ece8df]"
                   >
-                    Why do you want to join? <span className="text-[#e6787d]">*</span>
+                    Why do you want to join? <span className="text-[#d46a6a]">*</span>
                   </label>
                   <LengthCounter
                     value={form.applicationReason}
@@ -1014,11 +957,11 @@ export function ApplyPortalClient({
                   value={form.applicationReason}
                   onChange={(e) => updateField("applicationReason", e.target.value)}
                   disabled={submitting}
-                  placeholder="Explain your motivation and what kind of roleplay story you want to build with the faction."
-                  className={`dossier-input resize-y ${fieldErrors.applicationReason ? "dossier-input-error" : ""}`}
+                  placeholder="Explain your motivation and what kind of RP you want to build here."
+                  className={`dossier-input resize-y ${fieldErrors.applicationReason ? "border-[#d46a6a]" : ""}`}
                 />
                 {fieldErrors.applicationReason ? (
-                  <p className="mt-1.5 text-xs text-[#e6787d]">{fieldErrors.applicationReason}</p>
+                  <p className="mt-1.5 text-xs text-[#d46a6a]">{fieldErrors.applicationReason}</p>
                 ) : null}
               </div>
 
@@ -1027,9 +970,9 @@ export function ApplyPortalClient({
                   <div className="mb-1.5 flex items-center justify-between gap-2">
                     <label
                       htmlFor={FIELD_DOM_IDS.recruiter}
-                      className="text-xs font-medium text-[#f3f4f6]"
+                      className="text-xs font-medium text-[#ece8df]"
                     >
-                      Recruiter / Referrer <span className="text-[#e6787d]">*</span>
+                      Recruiter / Referrer <span className="text-[#d46a6a]">*</span>
                     </label>
                     <LengthCounter
                       value={form.recruiter}
@@ -1044,10 +987,10 @@ export function ApplyPortalClient({
                     onChange={(e) => updateField("recruiter", e.target.value)}
                     disabled={submitting}
                     placeholder="Member name, IC contact, or 'None'"
-                    className={`dossier-input min-h-[44px] sm:min-h-0 ${fieldErrors.recruiter ? "dossier-input-error" : ""}`}
+                    className={`dossier-input min-h-[44px] sm:min-h-0 ${fieldErrors.recruiter ? "border-[#d46a6a]" : ""}`}
                   />
                   {fieldErrors.recruiter ? (
-                    <p className="mt-1.5 text-xs text-[#e6787d]">{fieldErrors.recruiter}</p>
+                    <p className="mt-1.5 text-xs text-[#d46a6a]">{fieldErrors.recruiter}</p>
                   ) : null}
                 </div>
 
@@ -1055,9 +998,9 @@ export function ApplyPortalClient({
                   <div className="mb-1.5 flex items-center justify-between gap-2">
                     <label
                       htmlFor={FIELD_DOM_IDS.serverExperience}
-                      className="text-xs font-medium text-[#f3f4f6]"
+                      className="text-xs font-medium text-[#ece8df]"
                     >
-                      Server Experience <span className="text-[#e6787d]">*</span>
+                      Server Experience <span className="text-[#d46a6a]">*</span>
                     </label>
                     <LengthCounter
                       value={form.serverExperience}
@@ -1072,10 +1015,10 @@ export function ApplyPortalClient({
                     onChange={(e) => updateField("serverExperience", e.target.value)}
                     disabled={submitting}
                     placeholder="How long you have played on this server"
-                    className={`dossier-input min-h-[44px] sm:min-h-0 ${fieldErrors.serverExperience ? "dossier-input-error" : ""}`}
+                    className={`dossier-input min-h-[44px] sm:min-h-0 ${fieldErrors.serverExperience ? "border-[#d46a6a]" : ""}`}
                   />
                   {fieldErrors.serverExperience ? (
-                    <p className="mt-1.5 text-xs text-[#e6787d]">{fieldErrors.serverExperience}</p>
+                    <p className="mt-1.5 text-xs text-[#d46a6a]">{fieldErrors.serverExperience}</p>
                   ) : null}
                 </div>
               </div>
@@ -1084,9 +1027,9 @@ export function ApplyPortalClient({
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <label
                     htmlFor={FIELD_DOM_IDS.characterSuitability}
-                    className="text-xs font-medium text-[#f3f4f6]"
+                    className="text-xs font-medium text-[#ece8df]"
                   >
-                    Character Suitability <span className="text-[#e6787d]">*</span>
+                    Character Suitability <span className="text-[#d46a6a]">*</span>
                   </label>
                   <LengthCounter
                     value={form.characterSuitability}
@@ -1101,229 +1044,213 @@ export function ApplyPortalClient({
                   value={form.characterSuitability}
                   onChange={(e) => updateField("characterSuitability", e.target.value)}
                   disabled={submitting}
-                  placeholder="Describe your character's background, strengths, flaws, and why they fit this faction."
-                  className={`dossier-input resize-y ${fieldErrors.characterSuitability ? "dossier-input-error" : ""}`}
+                  placeholder="Describe your character's background, strengths, flaws, and fit."
+                  className={`dossier-input resize-y ${fieldErrors.characterSuitability ? "border-[#d46a6a]" : ""}`}
                 />
                 {fieldErrors.characterSuitability ? (
-                  <p className="mt-1.5 text-xs text-[#e6787d]">{fieldErrors.characterSuitability}</p>
+                  <p className="mt-1.5 text-xs text-[#d46a6a]">{fieldErrors.characterSuitability}</p>
                 ) : null}
               </div>
             </div>
           </section>
 
-          {/* Section 3: Full 6-Clause CK Agreement */}
-          <section id="sec-agreement" className="dossier-card scroll-mt-32 overflow-hidden">
-            <div className="border-b border-[#232732] bg-[#14171f] px-5 py-5 sm:px-7">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#858e9e]">
-                    03 / Legal Binding RP Terms
-                  </p>
-                  <h2 className="mt-1 text-lg font-semibold text-[#f3f4f6]">
-                    {CK_AGREEMENT_TITLE}
-                  </h2>
-                </div>
-                <span className="rounded-full border border-[#232732] bg-[#171a21] px-2.5 py-0.5 font-mono text-[11px] text-[#9aa3b2]">
-                  {formatAgreementVersion(agreementVersion)}
-                </span>
-              </div>
-              <p className="mt-3 text-sm leading-relaxed text-[#9aa3b2]">{CK_AGREEMENT_INTRO}</p>
-              <p className="mt-2 text-xs font-medium text-[#f3f4f6]">{CK_AGREEMENT_LEAD_IN}</p>
+          {/* Section 3: Flat Legal CK Agreement */}
+          <section
+            id="sec-agreement"
+            className="scroll-mt-32 space-y-6 border-t border-[#2c2b28] pt-8"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-display text-2xl font-bold text-[#ece8df]">
+                {CK_AGREEMENT_TITLE}
+              </h2>
+              <span className="font-mono text-xs text-[#8f8a7f]">
+                {formatAgreementVersion(agreementVersion)}
+              </span>
             </div>
 
-            <div className="space-y-3 p-5 sm:p-7">
+            <div className="max-w-3xl space-y-2 text-sm leading-relaxed text-[#b4afa3]">
+              <p>{CK_AGREEMENT_INTRO}</p>
+              <p className="font-medium text-[#ece8df]">{CK_AGREEMENT_LEAD_IN}</p>
+            </div>
+
+            <ol className="divide-y divide-[#2c2b28] border-t border-b border-[#2c2b28]">
               {CK_AGREEMENT_CLAUSES.map((clause) => {
                 const isMandatory = Boolean(clause.highlighted || clause.mandatory);
-                if (isMandatory) {
-                  return (
-                    <div
-                      key={clause.number}
-                      className="rounded-lg border border-[#d94f56]/55 border-l-4 border-l-[#d94f56] bg-[#b43b40]/15 p-4"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <ShieldAlert
-                          className="h-4 w-4 shrink-0 text-[#ef878c]"
-                          aria-hidden="true"
-                        />
-                        <span className="font-mono text-xs font-semibold text-[#f3b5b8]">
-                          CLAUSE {clause.number}
-                        </span>
-                        <h3 className="text-sm font-semibold text-[#f3f4f6]">{clause.title}</h3>
-                        <span className="rounded border border-[#d94f56]/50 bg-[#b43b40]/35 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#ffd4d6]">
-                          Mandatory
-                        </span>
-                      </div>
-                      <p className="mt-2 text-sm leading-relaxed text-[#f7d9db]">{clause.body}</p>
-                    </div>
-                  );
-                }
-
                 return (
-                  <div
+                  <li
                     key={clause.number}
-                    className="rounded-lg border border-[#232732] bg-[#171a21]/70 p-4"
+                    className={`py-4 ${
+                      isMandatory ? "border-l-2 border-l-[#9e3535] pl-4" : ""
+                    }`}
                   >
-                    <div className="flex items-baseline gap-2.5">
-                      <span className="font-mono text-xs font-medium text-[#858e9e]">
-                        {String(clause.number).padStart(2, "0")}
+                    <div className="flex items-baseline gap-3">
+                      <span
+                        className={`shrink-0 font-mono text-xs ${
+                          isMandatory ? "text-[#d46a6a]" : "text-[#8f8a7f]"
+                        }`}
+                      >
+                        {clause.number}.
                       </span>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-medium text-[#f3f4f6]">{clause.title}</h3>
-                        <p className="mt-1 text-sm leading-relaxed text-[#9aa3b2]">{clause.body}</p>
+                        <div className="flex flex-wrap items-baseline gap-2">
+                          <h3 className="text-sm font-semibold text-[#ece8df]">{clause.title}</h3>
+                          {isMandatory ? (
+                            <span className="text-[11px] font-medium uppercase tracking-wide text-[#d46a6a]">
+                              Mandatory
+                            </span>
+                          ) : null}
+                        </div>
+                        <p
+                          className={`mt-1 text-sm leading-relaxed ${
+                            isMandatory ? "text-[#ece8df]" : "text-[#b4afa3]"
+                          }`}
+                        >
+                          {clause.body}
+                        </p>
                       </div>
                     </div>
-                  </div>
+                  </li>
                 );
               })}
+            </ol>
 
-              <div className="mt-6 space-y-5 border-t border-[#232732] pt-5">
-                <p className="text-xs leading-relaxed text-[#9aa3b2]">
-                  {CK_AGREEMENT_ACKNOWLEDGMENT}
-                </p>
+            <div className="space-y-5">
+              <p className="text-xs leading-relaxed text-[#b4afa3]">
+                {CK_AGREEMENT_ACKNOWLEDGMENT}
+              </p>
 
-                <label
-                  htmlFor={FIELD_DOM_IDS.agreementAccepted}
-                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${
-                    form.agreementAccepted
-                      ? "border-[#34a874]/45 bg-[#34a874]/10"
-                      : fieldErrors.agreementAccepted
-                        ? "border-[#d94f56]/60 bg-[#d94f56]/10"
-                        : "border-[#232732] bg-[#171a21] hover:border-[#343b4a]"
-                  }`}
-                >
-                  <input
-                    id={FIELD_DOM_IDS.agreementAccepted}
-                    type="checkbox"
-                    checked={form.agreementAccepted}
-                    onChange={(e) => updateField("agreementAccepted", e.target.checked)}
-                    disabled={submitting}
-                    className="mt-0.5 h-5 w-5 shrink-0 rounded border-[#343b4a] bg-[#0a0b0e] accent-[#34a874] sm:h-4 sm:w-4"
-                  />
-                  <span className="text-sm leading-snug text-[#f3f4f6]">
-                    I have read, understood, and voluntarily accept all six clauses of the Character
-                    Kill (CK) Agreement, including the mandatory CK on leaving the faction.
-                  </span>
-                </label>
-                {fieldErrors.agreementAccepted ? (
-                  <p className="-mt-3 text-xs text-[#e6787d]">{fieldErrors.agreementAccepted}</p>
-                ) : null}
+              <label
+                htmlFor={FIELD_DOM_IDS.agreementAccepted}
+                className={`flex cursor-pointer items-start gap-3 border-l-2 py-2 pl-4 transition-colors ${
+                  form.agreementAccepted
+                    ? "border-[#8d9968]"
+                    : fieldErrors.agreementAccepted
+                      ? "border-[#9e3535]"
+                      : "border-[#2c2b28] hover:border-[#45433e]"
+                }`}
+              >
+                <input
+                  id={FIELD_DOM_IDS.agreementAccepted}
+                  type="checkbox"
+                  checked={form.agreementAccepted}
+                  onChange={(e) => updateField("agreementAccepted", e.target.checked)}
+                  disabled={submitting}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-[#8d9968] sm:h-4 sm:w-4"
+                />
+                <span className="text-sm leading-snug text-[#ece8df]">
+                  I have read, understood, and voluntarily accept all six clauses of the Character
+                  Kill (CK) Agreement, including the mandatory CK on leaving the faction.
+                </span>
+              </label>
+              {fieldErrors.agreementAccepted ? (
+                <p className="-mt-3 text-xs text-[#d46a6a]">{fieldErrors.agreementAccepted}</p>
+              ) : null}
 
-                <div>
-                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                    <label
-                      htmlFor={FIELD_DOM_IDS.signature}
-                      className="text-xs font-medium text-[#f3f4f6]"
-                    >
-                      Electronic Signature (type your Character Name){" "}
-                      <span className="text-[#e6787d]">*</span>
-                    </label>
-                    {signatureCheck.state === "match" ? (
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#59c191]">
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Matches Character Name</span>
-                      </span>
-                    ) : signatureCheck.state === "mismatch" ? (
-                      <span className="font-mono text-[11px] text-[#e6787d]">
-                        Must match &quot;{signatureCheck.expected}&quot;
-                      </span>
-                    ) : signatureCheck.state === "need_name" ? (
-                      <span className="font-mono text-[11px] text-[#858e9e]">
-                        Enter Character Name above first
-                      </span>
-                    ) : (
-                      <span className="font-mono text-[11px] text-[#858e9e]">
-                        Expected: {signatureCheck.expected}
-                      </span>
-                    )}
-                  </div>
-                  <input
-                    id={FIELD_DOM_IDS.signature}
-                    type="text"
-                    autoComplete="off"
-                    value={form.signature}
-                    onChange={(e) => updateField("signature", e.target.value)}
-                    disabled={submitting}
-                    placeholder={signatureCheck.expected || "Exact Character Name"}
-                    className={`dossier-input min-h-[44px] font-mono sm:min-h-0 ${
-                      fieldErrors.signature || signatureCheck.state === "mismatch"
-                        ? "dossier-input-error"
-                        : signatureCheck.state === "match"
-                          ? "border-[#34a874]/50"
-                          : ""
-                    }`}
-                  />
-                  {fieldErrors.signature ? (
-                    <p className="mt-1.5 text-xs text-[#e6787d]">{fieldErrors.signature}</p>
-                  ) : null}
+              <div className="max-w-md">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor={FIELD_DOM_IDS.signature}
+                    className="text-xs font-medium text-[#ece8df]"
+                  >
+                    Signature (type your Character Name) <span className="text-[#d46a6a]">*</span>
+                  </label>
+                  {signatureCheck.state === "match" ? (
+                    <span className="text-xs text-[#a8b482]">Matches</span>
+                  ) : signatureCheck.state === "mismatch" ? (
+                    <span className="text-xs text-[#d46a6a]">
+                      Must match &quot;{signatureCheck.expected}&quot;
+                    </span>
+                  ) : signatureCheck.state === "need_name" ? (
+                    <span className="text-xs text-[#8f8a7f]">Enter Character Name first</span>
+                  ) : (
+                    <span className="font-mono text-[11px] text-[#8f8a7f]">
+                      {signatureCheck.expected}
+                    </span>
+                  )}
                 </div>
+                <input
+                  id={FIELD_DOM_IDS.signature}
+                  type="text"
+                  autoComplete="off"
+                  value={form.signature}
+                  onChange={(e) => updateField("signature", e.target.value)}
+                  disabled={submitting}
+                  placeholder={signatureCheck.expected || "Exact Character Name"}
+                  className={`dossier-input min-h-[44px] font-mono sm:min-h-0 ${
+                    fieldErrors.signature || signatureCheck.state === "mismatch"
+                      ? "border-[#d46a6a]"
+                      : signatureCheck.state === "match"
+                        ? "border-[#8d9968]"
+                        : ""
+                  }`}
+                />
+                {fieldErrors.signature ? (
+                  <p className="mt-1.5 text-xs text-[#d46a6a]">{fieldErrors.signature}</p>
+                ) : null}
               </div>
             </div>
           </section>
 
           {submitError ? <InlineAlert variant="error">{submitError}</InlineAlert> : null}
 
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#232732] bg-[#111318] px-5 py-4">
-            <p className="text-xs text-[#858e9e]">
-              Submitting locks your dossier for staff review. You can re-apply after a decision if
-              needed.
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#2c2b28] pt-6">
+            <p className="text-xs text-[#8f8a7f]">
+              Submitting locks this application for staff review. You can reapply after a decision.
             </p>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-5 py-2.5 text-sm font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5e7eb] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+              className="dossier-btn-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2 px-6 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
             >
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              <span>{submitting ? "Submitting Dossier…" : "Submit Application"}</span>
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+              <span>{submitting ? "Submitting…" : "Submit Application"}</span>
             </button>
           </div>
         </form>
       )}
 
       {pastApplications.length > 0 ? (
-        <section className="space-y-4 border-t border-[#232732] pt-8">
-          <div className="flex items-center gap-2">
-            <History className="h-4 w-4 text-[#858e9e]" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-[#f3f4f6]">Past Applications</h2>
-            <span className="rounded-full border border-[#232732] bg-[#171a21] px-2 py-0.5 font-mono text-[11px] text-[#9aa3b2]">
-              {pastApplications.length}
-            </span>
+        <section className="space-y-4 border-t border-[#2c2b28] pt-8">
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="font-display text-2xl font-bold text-[#ece8df]">Past Applications</h2>
+            <span className="font-mono text-xs text-[#8f8a7f]">{pastApplications.length}</span>
           </div>
 
-          <div className="space-y-3">
+          <div className="divide-y divide-[#2c2b28] border-t border-b border-[#2c2b28]">
             {pastApplications.map((app) => {
               const decisionDate = app.ck_at || app.reviewed_at || app.updated_at;
               const reason = app.ck_reason || app.rejection_reason;
               const expanded = Boolean(expandedPastIds[app.id]);
               return (
-                <article key={app.id} className="dossier-card overflow-hidden">
+                <article key={app.id}>
                   <button
                     type="button"
                     aria-expanded={expanded}
                     onClick={() =>
                       setExpandedPastIds((prev) => ({ ...prev, [app.id]: !prev[app.id] }))
                     }
-                    className="flex w-full flex-col gap-3 p-5 text-left transition-colors hover:bg-[#151821] sm:flex-row sm:items-start sm:justify-between"
+                    className="flex w-full flex-col gap-2 py-4 text-left transition-colors hover:bg-[#181816]/60 sm:flex-row sm:items-start sm:justify-between sm:px-2"
                   >
-                    <div className="min-w-0 space-y-1.5">
+                    <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="text-sm font-semibold text-[#f3f4f6]">
+                        <span className="text-sm font-semibold text-[#ece8df]">
                           {app.character_name || "Unnamed Character"}
                         </span>
                         <StatusBadge status={app.status} />
-                        <span className="font-mono text-[11px] text-[#858e9e]">
+                        <span className="font-mono text-[11px] text-[#8f8a7f]">
                           #{shortId(app.id)}
                         </span>
                       </div>
                       {reason ? (
-                        <p className="whitespace-pre-wrap break-words rounded-lg border border-[#232732] bg-[#171a21] px-3 py-2 text-xs leading-relaxed text-[#9aa3b2]">
-                          <span className="font-medium text-[#f3f4f6]">
-                            {app.ck_reason ? "CK Reason: " : "Reason: "}
+                        <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[#b4afa3]">
+                          <span className="font-medium text-[#ece8df]">
+                            {app.ck_reason ? "CK reason: " : "Reason: "}
                           </span>
                           {reason}
                         </p>
                       ) : null}
                     </div>
-                    <div className="flex shrink-0 items-center gap-3 font-mono text-[11px] text-[#858e9e] sm:text-right">
+                    <div className="flex shrink-0 items-center gap-3 font-mono text-[11px] text-[#8f8a7f] sm:text-right">
                       <div>
                         <div>
                           Submitted <TimestampText iso={app.submitted_at || app.created_at} />
@@ -1343,11 +1270,11 @@ export function ApplyPortalClient({
                   </button>
 
                   {expanded ? (
-                    <div className="space-y-3 border-t border-[#232732] bg-[#111318]/60 p-5 text-xs">
-                      <div className="flex flex-wrap gap-3 font-mono text-[#9aa3b2]">
-                        <span>IC Age: {app.character_age ?? "—"}</span>
-                        <span>OOC Age: {app.ooc_age ?? "—"}</span>
-                        <span>Agreement: {formatAgreementVersion(app.agreement_version)}</span>
+                    <dl className="divide-y divide-[#2c2b28]/70 border-t border-[#2c2b28] bg-[#181816]/50 px-3 py-2 text-xs">
+                      <div className="flex flex-wrap gap-x-6 gap-y-1 py-2.5 font-mono text-[#b4afa3]">
+                        <span>IC {app.character_age ?? "—"}</span>
+                        <span>OOC {app.ooc_age ?? "—"}</span>
+                        <span>Agreement {formatAgreementVersion(app.agreement_version)}</span>
                       </div>
                       {[
                         { label: "Previous Faction / Gang Experience", value: app.faction_experience },
@@ -1356,16 +1283,14 @@ export function ApplyPortalClient({
                         { label: "Server Experience", value: app.server_experience },
                         { label: "Character Suitability", value: app.character_suitability },
                       ].map((row) => (
-                        <div key={row.label} className="rounded-lg border border-[#232732] bg-[#171a21]/60 p-3">
-                          <div className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-                            {row.label}
-                          </div>
-                          <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-[#f3f4f6]">
+                        <div key={row.label} className="py-2.5">
+                          <dt className="text-[11px] font-medium text-[#8f8a7f]">{row.label}</dt>
+                          <dd className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-[#ece8df]">
                             {row.value || "—"}
-                          </p>
+                          </dd>
                         </div>
                       ))}
-                    </div>
+                    </dl>
                   ) : null}
                 </article>
               );
@@ -1383,9 +1308,9 @@ function ActiveApplicationTracker({
   application: ApplicantApplicationView;
 }) {
   const steps = [
-    { key: "submitted", label: "Submitted", state: "done" as const },
-    { key: "review", label: "Under Review", state: "active" as const },
-    { key: "decision", label: "Decision", state: "pending" as const },
+    { key: "submitted", label: "Submitted", detail: "Received", state: "done" as const },
+    { key: "review", label: "Under Review", detail: "In queue", state: "active" as const },
+    { key: "decision", label: "Decision", detail: "Pending", state: "pending" as const },
   ];
 
   const qaRows = [
@@ -1397,132 +1322,102 @@ function ActiveApplicationTracker({
   ];
 
   return (
-    <div className="space-y-6">
-      <section className="dossier-card p-5 sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#232732] pb-5">
+    <div className="space-y-8">
+      <section className="space-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <StatusBadge status={application.status} />
-              <span className="font-mono text-xs text-[#858e9e]">
+              <span className="font-mono text-xs text-[#8f8a7f]">
                 #{shortId(application.id)}
               </span>
             </div>
-            <h2 className="mt-2.5 text-xl font-semibold text-[#f3f4f6]">
-              {application.character_name || "Submitted Dossier"}
+            <h2 className="mt-2 font-display text-3xl font-bold text-[#ece8df]">
+              {application.character_name || "Submitted Application"}
             </h2>
-            <p className="mt-1 text-sm text-[#9aa3b2]">
-              Your dossier is queued for staff review. You will be notified on Discord once a
+            <p className="mt-1 text-sm text-[#b4afa3]">
+              Your application is waiting for staff review. You will get a Discord DM once a
               decision is made.
             </p>
           </div>
-          <div className="flex flex-wrap gap-3 font-mono text-xs">
-            <div className="rounded-lg border border-[#232732] bg-[#171a21] px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-[#858e9e]">IC Age</div>
-              <div className="mt-0.5 text-[#f3f4f6]">{application.character_age ?? "—"}</div>
+          <div className="flex gap-6 font-mono text-xs">
+            <div>
+              <div className="text-[11px] text-[#8f8a7f]">IC Age</div>
+              <div className="mt-0.5 text-base font-medium text-[#ece8df]">
+                {application.character_age ?? "—"}
+              </div>
             </div>
-            <div className="rounded-lg border border-[#232732] bg-[#171a21] px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-[#858e9e]">OOC Age</div>
-              <div className="mt-0.5 text-[#f3f4f6]">{application.ooc_age ?? "—"}</div>
+            <div>
+              <div className="text-[11px] text-[#8f8a7f]">OOC Age</div>
+              <div className="mt-0.5 text-base font-medium text-[#ece8df]">
+                {application.ooc_age ?? "—"}
+              </div>
             </div>
           </div>
         </div>
 
-        {/* 3-Step Horizontal Progress */}
-        <ol className="mt-6 grid gap-3 sm:grid-cols-3" aria-label="Review progress">
+        <ol
+          className="grid gap-4 border-t border-b border-[#2c2b28] py-4 sm:grid-cols-3"
+          aria-label="Review progress"
+        >
           {steps.map((step, index) => (
             <li
               key={step.key}
-              className={`flex items-center gap-3 rounded-lg border px-4 py-3 ${
+              className={`border-l-2 pl-3 ${
                 step.state === "done"
-                  ? "border-[#34a874]/30 bg-[#34a874]/10"
+                  ? "border-[#8d9968]"
                   : step.state === "active"
-                    ? "border-[#d99a2b]/40 bg-[#d99a2b]/10"
-                    : "border-[#232732] bg-[#171a21]/60"
+                    ? "border-[#c4a35a]"
+                    : "border-[#2c2b28]"
               }`}
             >
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-mono text-xs font-semibold ${
-                  step.state === "done"
-                    ? "border-[#34a874]/50 bg-[#34a874]/20 text-[#59c191]"
-                    : step.state === "active"
-                      ? "border-[#d99a2b]/60 bg-[#d99a2b]/20 text-[#e7b455]"
-                      : "border-[#232732] bg-[#111318] text-[#858e9e]"
+              <div
+                className={`text-sm font-medium ${
+                  step.state === "pending" ? "text-[#8f8a7f]" : "text-[#ece8df]"
                 }`}
               >
-                {step.state === "done" ? (
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  index + 1
-                )}
-              </span>
-              <div className="min-w-0">
-                <div
-                  className={`text-sm font-medium ${
-                    step.state === "pending" ? "text-[#858e9e]" : "text-[#f3f4f6]"
-                  }`}
-                >
-                  {step.label}
-                </div>
-                <div className="text-[11px] text-[#858e9e]">
-                  {step.state === "done"
-                    ? "Received"
-                    : step.state === "active"
-                      ? "In queue"
-                      : "Pending"}
-                </div>
+                {index + 1}. {step.label}
               </div>
+              <div className="text-xs text-[#8f8a7f]">{step.detail}</div>
             </li>
           ))}
         </ol>
 
-        <dl className="mt-6 grid gap-3 border-t border-[#232732] pt-5 text-xs sm:grid-cols-3">
-          <div className="rounded-lg border border-[#232732] bg-[#171a21]/70 px-3.5 py-2.5">
-            <dt className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-              Submitted
-            </dt>
-            <dd className="mt-1 font-mono text-[#f3f4f6]">
+        <dl className="grid gap-4 text-xs sm:grid-cols-3">
+          <div>
+            <dt className="text-[#8f8a7f]">Submitted</dt>
+            <dd className="mt-1 font-mono text-[#ece8df]">
               <TimestampText iso={application.submitted_at || application.created_at} />
             </dd>
           </div>
-          <div className="rounded-lg border border-[#232732] bg-[#171a21]/70 px-3.5 py-2.5">
-            <dt className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-              CK Agreement
-            </dt>
-            <dd className="mt-1 font-mono text-[#59c191]">
+          <div>
+            <dt className="text-[#8f8a7f]">CK Agreement</dt>
+            <dd className="mt-1 font-mono text-[#a8b482]">
               {application.agreement_accepted ? "Accepted" : "Pending"} ·{" "}
               {formatAgreementVersion(application.agreement_version)}
             </dd>
           </div>
-          <div className="rounded-lg border border-[#232732] bg-[#171a21]/70 px-3.5 py-2.5">
-            <dt className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-              Signed By
-            </dt>
-            <dd className="mt-1 truncate font-mono text-[#f3f4f6]">
+          <div>
+            <dt className="text-[#8f8a7f]">Signed By</dt>
+            <dd className="mt-1 truncate font-mono text-[#ece8df]">
               {application.signature || "—"}
             </dd>
           </div>
         </dl>
       </section>
 
-      <section className="dossier-card p-5 sm:p-7">
-        <div className="mb-5 border-b border-[#232732] pb-4">
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#858e9e]">
-            Read-Only Summary
-          </p>
-          <h3 className="mt-1 text-base font-semibold text-[#f3f4f6]">Submitted Responses</h3>
-        </div>
-        <div className="space-y-4">
+      <section className="border-t border-[#2c2b28] pt-6">
+        <h3 className="font-display text-xl font-bold text-[#ece8df]">Submitted Answers</h3>
+        <dl className="mt-4 divide-y divide-[#2c2b28] border-t border-b border-[#2c2b28]">
           {qaRows.map((row) => (
-            <div key={row.label} className="rounded-lg border border-[#232732] bg-[#171a21]/70 p-4">
-              <div className="text-xs font-medium uppercase tracking-wider text-[#858e9e]">
-                {row.label}
-              </div>
-              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#f3f4f6]">
+            <div key={row.label} className="py-4">
+              <dt className="text-xs font-medium text-[#8f8a7f]">{row.label}</dt>
+              <dd className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#ece8df]">
                 {row.value || "—"}
-              </p>
+              </dd>
             </div>
           ))}
-        </div>
+        </dl>
       </section>
     </div>
   );

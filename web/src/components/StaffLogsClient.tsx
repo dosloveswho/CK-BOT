@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Inbox,
   RefreshCw,
   Search,
   X,
@@ -203,19 +202,14 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
     <div className="space-y-6">
       <header className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-              Administration · Accountability
-            </p>
-            <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
-              Audit Logs
-            </h1>
-          </div>
+          <h1 className="font-display text-3xl font-bold tracking-[0.02em] text-[#ece8df] sm:text-4xl">
+            Audit Log
+          </h1>
           <button
             type="button"
             onClick={() => void loadLogs(true)}
             disabled={refreshing || loading}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3.5 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>Refresh</span>
@@ -224,11 +218,11 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
         <StaffTabs active="logs" />
       </header>
 
-      <section className="dossier-card space-y-3 p-4 sm:p-5">
+      <section className="space-y-3 border-b border-[#2c2b28] pb-5">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#858e9e]"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8f8a7f]"
               aria-hidden="true"
             />
             <input
@@ -237,14 +231,14 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
               onChange={(e) => setSearchInput(e.target.value)}
               aria-label="Search audit logs"
               placeholder="Search action, label, details…"
-              className="dossier-input min-h-[44px] pl-9 pr-8 sm:min-h-0"
+              className="dossier-input min-h-[44px] pl-9 pr-8 text-base sm:min-h-0 sm:text-sm"
             />
             {searchInput ? (
               <button
                 type="button"
                 onClick={() => setSearchInput("")}
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-[#858e9e] hover:text-[#f3f4f6]"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-[2px] p-1 text-[#8f8a7f] hover:text-[#ece8df]"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -258,7 +252,7 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
               setAction(e.target.value);
               setPage(1);
             }}
-            className="dossier-input min-h-[44px] sm:min-h-0"
+            className="dossier-input min-h-[44px] text-base sm:min-h-0 sm:text-sm"
           >
             <option value="">All Actions</option>
             {(data?.actions ?? []).map((act) => (
@@ -274,7 +268,7 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
             onChange={(e) => setActor(e.target.value)}
             aria-label="Filter by actor"
             placeholder="Actor @username or ID"
-            className="dossier-input min-h-[44px] sm:min-h-0"
+            className="dossier-input min-h-[44px] text-base sm:min-h-0 sm:text-sm"
           />
 
           <input
@@ -283,11 +277,11 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
             onChange={(e) => setTarget(e.target.value)}
             aria-label="Filter by target"
             placeholder="Target user ID or label"
-            className="dossier-input min-h-[44px] sm:min-h-0"
+            className="dossier-input min-h-[44px] text-base sm:min-h-0 sm:text-sm"
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#858e9e]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8f8a7f]">
           <span className="font-mono">
             {data ? `${data.total} event${data.total === 1 ? "" : "s"}` : "—"}
           </span>
@@ -295,7 +289,7 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#232732] bg-[#171a21] px-2.5 text-xs font-medium text-[#c9d1df] hover:border-[#343b4a] hover:text-[#f3f4f6]"
+              className="inline-flex min-h-[38px] items-center gap-1 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-2.5 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] sm:min-h-[30px]"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Clear Filters</span>
@@ -309,15 +303,12 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
       {loading && !data ? (
         <SkeletonList rows={6} />
       ) : items.length === 0 ? (
-        <section className="dossier-card flex flex-col items-center justify-center px-6 py-14 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#232732] bg-[#171a21] text-[#858e9e]">
-            <Inbox className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <h2 className="mt-4 text-base font-semibold text-[#f3f4f6]">No audit events found</h2>
-          <p className="mt-1 max-w-sm text-sm text-[#9aa3b2]">
+        <section className="dossier-card px-6 py-14 text-center">
+          <h2 className="font-display text-xl font-semibold text-[#ece8df]">No audit events found</h2>
+          <p className="mx-auto mt-1.5 max-w-sm text-sm text-[#8f8a7f]">
             {hasFilters
               ? "Try clearing or broadening your filters."
-              : "Staff actions across applications, roster, rules, LOAs, and announcements will appear here."}
+              : "Staff actions across applications, roster, rules, LOAs, and announcements appear here."}
           </p>
         </section>
       ) : (
@@ -326,7 +317,7 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#232732] bg-[#14171f] font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
+                <tr className="border-b border-[#2c2b28] bg-[#141412] text-[11px] font-medium uppercase tracking-[0.06em] text-[#8f8a7f]">
                   <th className="px-4 py-3 font-medium">When</th>
                   <th className="px-4 py-3 font-medium">Action</th>
                   <th className="px-4 py-3 font-medium">Actor</th>
@@ -334,37 +325,35 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
                   <th className="px-4 py-3 font-medium">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#232732]">
+              <tbody className="divide-y divide-[#2c2b28]">
                 {items.map((item) => {
                   const isOpen = Boolean(expandedIds[item.id]);
                   const hasDetails =
                     item.details && typeof item.details === "object" && Object.keys(item.details).length > 0;
                   return (
-                    <tr key={item.id} className="align-top transition-colors hover:bg-[#171a21]/50">
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[#858e9e]">
+                    <tr key={item.id} className="align-top transition-colors hover:bg-[#1e1e1b]">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[#8f8a7f]">
                         <TimestampText iso={item.created_at} mode="relative" />
                       </td>
-                      <td className="px-4 py-3">
-                        <span className="inline-flex rounded-full border border-[#343b4a] bg-[#171a21] px-2.5 py-0.5 font-medium text-[#f3f4f6]">
-                          {formatAuditActionLabel(item.action)}
-                        </span>
+                      <td className="px-4 py-3 font-medium text-[#ece8df]">
+                        {formatAuditActionLabel(item.action)}
                       </td>
                       <td className="px-4 py-3">
-                        <div className="font-medium text-[#f3f4f6]">@{item.actor_username}</div>
+                        <div className="font-medium text-[#ece8df]">@{item.actor_username}</div>
                         <div className="mt-1">
                           <CopyIdButton value={item.actor_id} label={item.actor_id} />
                         </div>
                       </td>
                       <td className="px-4 py-3">
                         {item.target_label ? (
-                          <div className="font-mono text-[11px] text-[#c9d1df]">{item.target_label}</div>
+                          <div className="font-mono text-[11px] text-[#b4afa3]">{item.target_label}</div>
                         ) : null}
                         {item.target_user_id ? (
                           <div className="mt-1">
                             <CopyIdButton value={item.target_user_id} label={item.target_user_id} />
                           </div>
                         ) : !item.target_label ? (
-                          <span className="text-[#858e9e]">—</span>
+                          <span className="text-[#8f8a7f]">—</span>
                         ) : null}
                       </td>
                       <td className="max-w-xs px-4 py-3">
@@ -376,7 +365,7 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
                               onClick={() =>
                                 setExpandedIds((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
                               }
-                              className="inline-flex items-center gap-1 text-left text-[11px] text-[#9aa3b2] hover:text-[#f3f4f6]"
+                              className="inline-flex items-center gap-1 text-left text-[11px] text-[#b4afa3] transition-colors hover:text-[#ece8df]"
                             >
                               <span className="line-clamp-1">{summarizeDetails(item.details)}</span>
                               {isOpen ? (
@@ -386,13 +375,13 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
                               )}
                             </button>
                             {isOpen ? (
-                              <pre className="mt-2 max-h-48 overflow-auto rounded-lg border border-[#232732] bg-[#0a0b0e] p-2.5 font-mono text-[10px] leading-relaxed text-[#c9d1df]">
+                              <pre className="mt-2 max-h-48 overflow-auto border-l-2 border-[#45433e] bg-[#141412] px-3 py-2 font-mono text-[11px] leading-relaxed text-[#b4afa3]">
                                 {JSON.stringify(item.details, null, 2)}
                               </pre>
                             ) : null}
                           </div>
                         ) : (
-                          <span className="text-[#858e9e]">—</span>
+                          <span className="text-[#8f8a7f]">—</span>
                         )}
                       </td>
                     </tr>
@@ -402,8 +391,8 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
             </table>
           </div>
 
-          {/* Mobile Stacked Cards */}
-          <div className="divide-y divide-[#232732] md:hidden">
+          {/* Mobile Stacked Rows */}
+          <div className="divide-y divide-[#2c2b28] md:hidden">
             {items.map((item) => {
               const isOpen = Boolean(expandedIds[item.id]);
               const hasDetails =
@@ -411,23 +400,23 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
               return (
                 <article key={item.id} className="space-y-2.5 p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="inline-flex rounded-full border border-[#343b4a] bg-[#171a21] px-2.5 py-0.5 text-xs font-medium text-[#f3f4f6]">
+                    <span className="text-sm font-medium text-[#ece8df]">
                       {formatAuditActionLabel(item.action)}
                     </span>
                     <TimestampText
                       iso={item.created_at}
                       mode="relative"
-                      className="shrink-0 font-mono text-[11px] text-[#858e9e]"
+                      className="shrink-0 font-mono text-[11px] text-[#8f8a7f]"
                     />
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#9aa3b2]">
-                    <span className="font-medium text-[#f3f4f6]">@{item.actor_username}</span>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#b4afa3]">
+                    <span className="font-medium text-[#ece8df]">@{item.actor_username}</span>
                     <CopyIdButton value={item.actor_id} label="Actor ID" />
                   </div>
-                  {(item.target_label || item.target_user_id) ? (
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#9aa3b2]">
+                  {item.target_label || item.target_user_id ? (
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#b4afa3]">
                       {item.target_label ? (
-                        <span className="font-mono text-[11px] text-[#c9d1df]">
+                        <span className="font-mono text-[11px] text-[#b4afa3]">
                           {item.target_label}
                         </span>
                       ) : null}
@@ -444,7 +433,7 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
                         onClick={() =>
                           setExpandedIds((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
                         }
-                        className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-[#232732] bg-[#171a21] px-2.5 text-[11px] text-[#c9d1df]"
+                        className="inline-flex min-h-[40px] items-center gap-1 rounded-[2px] border border-[#2c2b28] bg-[#141412] px-2.5 text-xs text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df]"
                       >
                         <span>{isOpen ? "Hide details" : "Show details"}</span>
                         {isOpen ? (
@@ -454,7 +443,7 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
                         )}
                       </button>
                       {isOpen ? (
-                        <pre className="mt-2 max-h-48 overflow-auto rounded-lg border border-[#232732] bg-[#0a0b0e] p-2.5 font-mono text-[10px] leading-relaxed text-[#c9d1df]">
+                        <pre className="mt-2 max-h-48 overflow-auto border-l-2 border-[#45433e] bg-[#141412] px-3 py-2 font-mono text-[11px] leading-relaxed text-[#b4afa3]">
                           {JSON.stringify(item.details, null, 2)}
                         </pre>
                       ) : null}
@@ -468,17 +457,17 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
       )}
 
       {data && totalPages > 1 ? (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-[#232732] bg-[#111318] px-4 py-3">
-          <p className="font-mono text-xs text-[#858e9e]">
-            Page <span className="text-[#f3f4f6]">{data.page}</span> of{" "}
-            <span className="text-[#f3f4f6]">{totalPages}</span>
+        <div className="flex items-center justify-between gap-3 border-t border-[#2c2b28] pt-4">
+          <p className="font-mono text-xs text-[#8f8a7f]">
+            Page <span className="text-[#ece8df]">{data.page}</span> of{" "}
+            <span className="text-[#ece8df]">{totalPages}</span>
           </p>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1 || refreshing}
-              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#232732] bg-[#171a21] px-3 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-40 sm:min-h-[34px]"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-40 sm:min-h-[34px]"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Previous</span>
@@ -487,7 +476,7 @@ export function StaffLogsClient({ initialUser }: { initialUser: SessionUser | nu
               type="button"
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages || refreshing}
-              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#232732] bg-[#171a21] px-3 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-40 sm:min-h-[34px]"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-40 sm:min-h-[34px]"
             >
               <span>Next</span>
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />

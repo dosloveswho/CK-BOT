@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, Loader2, ShieldAlert, X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { APPLICATION_FIELD_LIMITS, normalizeInput } from "@/lib/validation";
 
 interface ConfirmReasonModalProps {
@@ -110,14 +110,14 @@ export function ConfirmReasonModal({
   const resolvedDescription =
     description ??
     (isCk
-      ? `Record a permanent CK for ${displayName} (@${applicantUsername}). This removes faction access via the bot sync queue and notifies the member.`
+      ? `Record a permanent CK for ${displayName} (@${applicantUsername}). This removes faction access via Discord sync and notifies the member.`
       : `Reject the application submitted by ${displayName} (@${applicantUsername}). This reason is logged and shared with the applicant.`);
   const resolvedReasonLabel = reasonLabel ?? (isCk ? "CK Reason" : "Rejection Reason");
   const resolvedPlaceholder =
     reasonPlaceholder ??
     (isCk
-      ? "Explain why this character is being CK'd (visible in audit log and applicant notice)..."
-      : "Provide a clear, constructive reason for rejection...");
+      ? "Explain why this character is being CK'd..."
+      : "Provide a clear reason for rejection...");
   const resolvedConfirmLabel = confirmLabel ?? (isCk ? "Confirm CK" : "Confirm Rejection");
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -137,7 +137,7 @@ export function ConfirmReasonModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#040507]/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#0b0b0a]/80 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -150,38 +150,26 @@ export function ConfirmReasonModal({
     >
       <div
         ref={dialogRef}
-        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-[#232732] bg-[#111318] pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-xl sm:pb-0"
+        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-none border border-[#2c2b28] border-t-2 border-t-[#9e3535] bg-[#181816] pb-[env(safe-area-inset-bottom)] sm:rounded-[2px] sm:pb-0"
       >
-        <div
-          className={`flex items-start justify-between gap-4 border-b px-5 py-4 ${
-            isCk ? "border-[#b43b40]/40 bg-[#b43b40]/12" : "border-[#232732]"
-          }`}
-        >
-          <div className="flex items-start gap-3">
-            <div
-              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#b43b40]/45 bg-[#b43b40]/20 text-[#e6787d]"
+        <div className="flex items-start justify-between gap-4 border-b border-[#2c2b28] px-5 py-4">
+          <div>
+            <h2
+              id={titleId}
+              className="font-display text-2xl font-bold uppercase tracking-tight text-[#ece8df]"
             >
-              {isCk ? (
-                <ShieldAlert className="h-4.5 w-4.5" aria-hidden="true" />
-              ) : (
-                <AlertTriangle className="h-4.5 w-4.5" aria-hidden="true" />
-              )}
-            </div>
-            <div>
-              <h2 id={titleId} className="text-base font-semibold text-[#f3f4f6]">
-                {resolvedTitle}
-              </h2>
-              <p id={descId} className="mt-1 text-xs leading-relaxed text-[#9aa3b2]">
-                {resolvedDescription}
-              </p>
-            </div>
+              {resolvedTitle}
+            </h2>
+            <p id={descId} className="mt-1 text-xs leading-relaxed text-[#b4afa3]">
+              {resolvedDescription}
+            </p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#858e9e] transition-colors hover:bg-[#171a21] hover:text-[#f3f4f6] disabled:opacity-50 sm:h-8 sm:w-8"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] text-[#8f8a7f] transition-colors hover:bg-[#1e1e1b] hover:text-[#ece8df] disabled:opacity-50 sm:h-8 sm:w-8"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -193,13 +181,13 @@ export function ConfirmReasonModal({
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <label
                 htmlFor="confirm-reason-input"
-                className="text-xs font-medium uppercase tracking-wider text-[#9aa3b2]"
+                className="text-xs font-medium text-[#b4afa3]"
               >
                 {resolvedReasonLabel}
               </label>
               <span
                 className={`font-mono text-xs tabular-nums ${
-                  cleanedLength > MAX_REASON_LEN ? "text-[#e6787d]" : "text-[#858e9e]"
+                  cleanedLength > MAX_REASON_LEN ? "text-[#d46a6a]" : "text-[#8f8a7f]"
                 }`}
               >
                 {cleanedLength} / {MAX_REASON_LEN}
@@ -226,18 +214,18 @@ export function ConfirmReasonModal({
           {(localError || error) && (
             <div
               role="alert"
-              className="rounded-lg border border-[#b43b40]/50 bg-[#b43b40]/12 px-3 py-2 text-xs text-[#f3c4c6]"
+              className="border-l-2 border-[#9e3535] bg-[#141412] px-3 py-2 text-xs text-[#d46a6a]"
             >
               {localError || error}
             </div>
           )}
 
-          <div className="flex flex-col-reverse gap-2.5 border-t border-[#232732] pt-4 sm:flex-row sm:items-center sm:justify-end">
+          <div className="flex flex-col-reverse gap-2.5 border-t border-[#2c2b28] pt-4 sm:flex-row sm:items-center sm:justify-end">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#232732] bg-[#171a21] px-4 py-2 text-sm font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-[38px]"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-[#2c2b28] px-4 text-sm font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[38px]"
             >
               Cancel
             </button>
@@ -248,7 +236,7 @@ export function ConfirmReasonModal({
                 (!allowEmpty && cleanedLength < MIN_REASON_LEN) ||
                 cleanedLength > MAX_REASON_LEN
               }
-              className="dossier-btn-danger min-h-[44px] px-4 py-2 text-sm sm:min-h-[38px]"
+              className="dossier-btn-danger min-h-[44px] px-4 text-sm sm:min-h-[38px]"
             >
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
               <span>{resolvedConfirmLabel}</span>

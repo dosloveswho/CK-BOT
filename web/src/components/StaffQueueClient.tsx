@@ -3,12 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  AlertCircle,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
   Download,
-  Inbox,
   RefreshCw,
   Search,
   X,
@@ -108,8 +106,7 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
     if (page > 1) params.set("page", String(page));
     if (sort !== "newest") params.set("sort", sort);
     const qs = params.toString();
-    const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
-    window.history.replaceState(null, "", nextUrl);
+    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
   }, [urlHydrated, status, debouncedQuery, page, sort]);
 
   // Debounce free-text search input.
@@ -186,7 +183,7 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
 
         if (!res.ok) {
           const payload = (await res.json().catch(() => null)) as ApiErrorResponse | null;
-          const msg = payload?.error || "Failed to load staff review queue.";
+          const msg = payload?.error || "Failed to load applications.";
           setError(msg);
           if (options?.notify) showToast(msg, "error");
           return;
@@ -195,10 +192,10 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
         const payload = (await res.json()) as StaffApplicationsListResponse;
         setData(payload);
         if (options?.notify) {
-          showToast("Review queue refreshed.", "info");
+          showToast("Applications refreshed.", "info");
         }
       } catch {
-        const msg = "Network error while loading the staff review queue.";
+        const msg = "Network error while loading applications.";
         setError(msg);
         if (options?.notify) showToast(msg, "error");
       } finally {
@@ -217,7 +214,7 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, urlHydrated, status, debouncedQuery, page, sort]);
 
-  // Metrics fetch — placed above all conditional returns (Rules of Hooks fix).
+  // Metrics fetch — strictly above all conditional returns (Rules of Hooks).
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
@@ -265,23 +262,18 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
   const endIndex = data && data.total > 0 ? Math.min(data.total, data.page * data.pageSize) : 0;
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-6">
       <header>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-              Administration · Live Queue
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
-              Staff Review Queue
-            </h1>
-          </div>
+          <h1 className="font-display text-3xl font-bold tracking-tight text-[#ece8df] sm:text-4xl">
+            Applications
+          </h1>
 
           <div className="flex items-center gap-2 sm:shrink-0">
             <a
               href="/api/staff/export"
               title="Exports up to 2,000 most recent applications across all statuses (ignores current filters)"
-              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] sm:min-h-[36px] sm:flex-none"
+              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3.5 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] sm:min-h-[36px] sm:flex-none"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Export CSV</span>
@@ -290,7 +282,7 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
               type="button"
               onClick={() => void fetchQueue({ silent: true, notify: true })}
               disabled={refreshing || loading}
-              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
+              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3.5 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
               <span>Refresh</span>
@@ -300,99 +292,93 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
         <StaffTabs active="applications" />
       </header>
 
-      {/* Clickable Summary Count Cards */}
-      <section aria-label="Queue totals" className="grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">
-        <CountCard
+      {/* Single Hairline-Divided Status Ledger Strip */}
+      <section
+        aria-label="Queue totals"
+        className="grid grid-cols-3 divide-x divide-[#2c2b28] border-t border-b border-[#2c2b28] sm:grid-cols-5"
+      >
+        <CountStat
           label="Pending"
           value={counts?.PENDING}
-          accent="amber"
+          tone="brass"
           active={status === "PENDING"}
           onClick={() => {
             setStatus("PENDING");
             setPage(1);
           }}
         />
-        <CountCard
+        <CountStat
           label="Approved"
           value={counts?.APPROVED}
-          accent="emerald"
+          tone="olive"
           active={status === "APPROVED"}
           onClick={() => {
             setStatus("APPROVED");
             setPage(1);
           }}
         />
-        <CountCard
+        <CountStat
           label="Rejected"
           value={counts?.REJECTED}
-          accent="crimson"
+          tone="brick"
           active={status === "REJECTED"}
           onClick={() => {
             setStatus("REJECTED");
             setPage(1);
           }}
         />
-        <CountCard
+        <CountStat
           label="CK"
           value={counts?.CK}
-          accent="deepRed"
+          tone="brick"
           active={status === "CK"}
           onClick={() => {
             setStatus("CK");
             setPage(1);
           }}
+          className="border-t border-[#2c2b28] sm:border-t-0"
         />
-        <CountCard
-          label="Total"
+        <CountStat
+          label="All"
           value={counts?.ALL}
-          accent="slate"
+          tone="bone"
           active={status === "ALL"}
           onClick={() => {
             setStatus("ALL");
             setPage(1);
           }}
-          className="col-span-2 sm:col-span-1"
+          className="col-span-2 border-t border-[#2c2b28] sm:col-span-1 sm:border-t-0"
         />
       </section>
 
+      {/* Compact 3-Stat Line */}
       {metrics ? (
-        <section
-          aria-label="Review metrics"
-          className="dossier-card grid grid-cols-2 divide-y divide-[#232732] sm:grid-cols-3 sm:divide-x sm:divide-y-0"
-        >
-          <div className="px-3.5 py-2.5 sm:px-4 sm:py-3">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-              Avg Review
-            </p>
-            <p className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#f3f4f6]">
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-2 text-xs text-[#b4afa3]">
+          <div>
+            <span className="text-[#8f8a7f]">Avg review </span>
+            <span className="font-mono text-[#ece8df]">
               {metrics.avgReviewHours !== null ? `${metrics.avgReviewHours}h` : "—"}
-            </p>
+            </span>
           </div>
-          <div className="border-l border-[#232732] px-3.5 py-2.5 sm:border-l-0 sm:px-4 sm:py-3">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-              Role Swaps
-            </p>
-            <p className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#f3f4f6]">
-              {metrics.promotionsCount}
-            </p>
+          <div>
+            <span className="text-[#8f8a7f]">Role swaps </span>
+            <span className="font-mono text-[#ece8df]">{metrics.promotionsCount}</span>
           </div>
-          <div className="col-span-2 flex items-center justify-between gap-2 px-3.5 py-2.5 sm:col-span-1 sm:block sm:px-4 sm:py-3">
-            <p className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-              Top Reviewer
-            </p>
-            <p className="truncate text-xs font-semibold text-[#f3f4f6] sm:mt-0.5 sm:text-sm">
+          <div className="truncate">
+            <span className="text-[#8f8a7f]">Top reviewer </span>
+            <span className="font-medium text-[#ece8df]">
               {metrics.topReviewers[0]
                 ? `@${metrics.topReviewers[0].username} (${metrics.topReviewers[0].count})`
                 : "—"}
-            </p>
+            </span>
           </div>
-        </section>
+        </div>
       ) : null}
 
-      {/* Filter Tabs + Search + Sort */}
-      <section className="dossier-card space-y-4 p-4 sm:p-5">
+      {/* Flat Underline Status Filter Tabs + Search + Sort */}
+      <div className="space-y-4">
         <div
-          className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible"
+          className="no-scrollbar flex flex-nowrap items-center gap-5 overflow-x-auto border-b border-[#2c2b28]"
           role="tablist"
           aria-label="Filter by status"
         >
@@ -409,18 +395,14 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
                   setStatus(filter);
                   setPage(1);
                 }}
-                className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0 ${
+                className={`inline-flex min-h-[42px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-medium transition-colors sm:min-h-[38px] ${
                   active
-                    ? "border-[#343b4a] bg-[#1c2029] text-[#f3f4f6]"
-                    : "border-transparent bg-transparent text-[#9aa3b2] hover:bg-[#171a21] hover:text-[#f3f4f6]"
+                    ? "border-[#ece8df] text-[#ece8df]"
+                    : "border-transparent text-[#8f8a7f] hover:text-[#ece8df]"
                 }`}
               >
                 <span>{filterLabel(filter)}</span>
-                <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
-                    active ? "bg-[#232732] text-[#f3f4f6]" : "bg-[#171a21] text-[#858e9e]"
-                  }`}
-                >
+                <span className="font-mono text-[11px] tabular-nums text-[#8f8a7f]">
                   {count !== undefined ? count : "–"}
                 </span>
               </button>
@@ -432,7 +414,7 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
           <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative w-full sm:max-w-sm">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#858e9e]"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8f8a7f]"
                 aria-hidden="true"
               />
               <input
@@ -453,7 +435,7 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
                     setPage(1);
                   }}
                   aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#858e9e] hover:text-[#f3f4f6]"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#8f8a7f] hover:text-[#ece8df]"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -475,26 +457,23 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
           </div>
 
           {data ? (
-            <p className="font-mono text-xs text-[#858e9e]">
+            <p className="font-mono text-xs text-[#8f8a7f]">
               {data.total === 0
                 ? "0 results"
-                : `Showing ${startIndex}–${endIndex} of ${data.total}`}
+                : `${startIndex}–${endIndex} of ${data.total}`}
             </p>
           ) : null}
         </div>
-      </section>
+      </div>
 
       {error ? (
         <InlineAlert variant="error">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{error}</span>
-            </span>
+            <span>{error}</span>
             <button
               type="button"
               onClick={() => void fetchQueue()}
-              className="shrink-0 rounded border border-[#d94f56]/40 px-2.5 py-1 text-xs font-medium text-[#f3f4f6] hover:bg-[#d94f56]/20"
+              className="shrink-0 rounded-[2px] border border-[#9e3535]/60 px-2.5 py-1 text-xs font-medium text-[#ece8df] hover:bg-[#9e3535]/20"
             >
               Retry
             </button>
@@ -502,76 +481,67 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
         </InlineAlert>
       ) : null}
 
-      {/* Table (Desktop) / Stacked Cards (Mobile) */}
+      {/* Table (Desktop) / Flat Hairline Rows (Mobile) */}
       {loading ? (
-        <div className="dossier-card p-5">
-          <SkeletonList rows={5} />
-        </div>
+        <SkeletonList rows={5} />
       ) : displayedItems.length === 0 ? (
-        <div className="dossier-card flex flex-col items-center justify-center px-6 py-16 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#232732] bg-[#171a21] text-[#858e9e]">
-            <Inbox className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <h2 className="mt-4 text-base font-semibold text-[#f3f4f6]">No matching dossiers</h2>
-          <p className="mt-1 max-w-sm text-sm text-[#9aa3b2]">
+        <div className="border-t border-b border-[#2c2b28] py-14 text-center">
+          <h2 className="font-display text-xl font-bold text-[#ece8df]">No matching applications</h2>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-[#b4afa3]">
             {hasFilters
-              ? "Try switching status tabs or clearing your active search and sort filters."
-              : "Applications submitted through the web portal or Discord will appear here."}
+              ? "Switch status tabs or clear your search and sort filters."
+              : "Submitted applications appear here."}
           </p>
           {hasFilters ? (
             <button
               type="button"
               onClick={clearFilters}
-              className="mt-5 inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb] sm:min-h-0"
+              className="dossier-btn-primary mt-5 inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 text-xs font-semibold sm:min-h-[36px]"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Clear Filters</span>
             </button>
           ) : null}
         </div>
       ) : (
-        <div className={`dossier-card overflow-hidden transition-opacity ${refreshing ? "opacity-75" : ""}`}>
-          {/* Desktop Table */}
-          <div className="hidden overflow-x-auto md:block">
+        <div className={`transition-opacity ${refreshing ? "opacity-75" : ""}`}>
+          {/* Desktop Ruled Table */}
+          <div className="hidden overflow-x-auto border-t border-b border-[#2c2b28] md:block">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[#232732] bg-[#14171f] font-mono text-[11px] uppercase tracking-wider text-[#858e9e]">
-                  <th className="px-5 py-3 font-medium">Character</th>
+                <tr className="border-b border-[#2c2b28] text-xs font-medium text-[#8f8a7f]">
+                  <th className="py-3 pr-4 font-medium">Character</th>
                   <th className="px-4 py-3 font-medium">Applicant</th>
-                  <th className="px-4 py-3 font-medium">Ages (IC / OOC)</th>
+                  <th className="px-4 py-3 font-medium">IC / OOC</th>
                   <th className="px-4 py-3 font-medium">Submitted</th>
                   <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Bot Sync</th>
-                  <th className="px-5 py-3 text-right font-medium">Action</th>
+                  <th className="px-4 py-3 font-medium">Sync</th>
+                  <th className="py-3 pl-4 text-right font-medium">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#232732]">
+              <tbody className="divide-y divide-[#2c2b28]">
                 {displayedItems.map((item) => (
-                  <tr
-                    key={item.id}
-                    className="transition-colors hover:bg-[#171a21]/60"
-                  >
-                    <td className="px-5 py-3.5">
-                      <div className="font-medium text-[#f3f4f6]">
+                  <tr key={item.id} className="transition-colors hover:bg-[#1e1e1b]">
+                    <td className="py-3.5 pr-4">
+                      <div className="font-medium text-[#ece8df]">
                         {item.character_name || "Unnamed"}
                       </div>
-                      <div className="font-mono text-[11px] text-[#858e9e]">
+                      <div className="font-mono text-[11px] text-[#8f8a7f]">
                         #{shortId(item.id)}
                       </div>
                     </td>
                     <td className="px-4 py-3.5">
-                      <div className="text-[#f3f4f6]">@{item.username}</div>
+                      <div className="text-[#ece8df]">@{item.username}</div>
                       <CopyIdButton
                         value={item.user_id}
                         label="Discord User ID"
                         className="mt-0.5 text-[11px]"
                       />
                     </td>
-                    <td className="px-4 py-3.5 font-mono text-xs text-[#9aa3b2]">
-                      {item.character_age ?? "—"} <span className="text-[#4a5263]">/</span>{" "}
-                      {item.ooc_age ?? "—"}
+                    <td className="px-4 py-3.5 font-mono text-xs text-[#b4afa3]">
+                      {item.character_age ?? "—"} / {item.ooc_age ?? "—"}
                     </td>
-                    <td className="px-4 py-3.5 font-mono text-xs text-[#9aa3b2]">
+                    <td className="px-4 py-3.5 font-mono text-xs text-[#b4afa3]">
                       <TimestampText iso={item.submitted_at || item.created_at} mode="relative" />
                     </td>
                     <td className="px-4 py-3.5">
@@ -583,13 +553,13 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
                         hasError={Boolean(item.latestJob?.last_error)}
                       />
                     </td>
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="py-3.5 pl-4 text-right">
                       <Link
                         href={`/staff/applications/${item.id}`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#232732] bg-[#171a21] px-3 py-1.5 text-xs font-medium text-[#f3f4f6] transition-colors hover:border-[#343b4a] hover:bg-[#20242e]"
+                        className="inline-flex items-center gap-1 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-1.5 text-xs font-medium text-[#ece8df] transition-colors hover:border-[#45433e]"
                       >
                         <span>Review</span>
-                        <ArrowRight className="h-3.5 w-3.5 text-[#9aa3b2]" aria-hidden="true" />
+                        <ArrowRight className="h-3.5 w-3.5 text-[#8f8a7f]" aria-hidden="true" />
                       </Link>
                     </td>
                   </tr>
@@ -598,18 +568,18 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
             </table>
           </div>
 
-          {/* Mobile Stacked Cards */}
-          <div className="divide-y divide-[#232732] md:hidden">
+          {/* Mobile Flat Hairline Rows */}
+          <div className="divide-y divide-[#2c2b28] border-t border-b border-[#2c2b28] md:hidden">
             {displayedItems.map((item) => (
-              <div key={item.id} className="space-y-3 p-4">
+              <div key={item.id} className="space-y-2.5 py-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-[#f3f4f6]">
+                    <div className="truncate text-sm font-semibold text-[#ece8df]">
                       {item.character_name || "Unnamed"}
                     </div>
-                    <div className="mt-0.5 text-xs text-[#9aa3b2]">
+                    <div className="mt-0.5 text-xs text-[#b4afa3]">
                       @{item.username}{" "}
-                      <span className="font-mono text-[11px] text-[#858e9e]">
+                      <span className="font-mono text-[11px] text-[#8f8a7f]">
                         · #{shortId(item.id)}
                       </span>
                     </div>
@@ -617,24 +587,26 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
                   <StatusBadge status={item.status} />
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[11px] text-[#858e9e]">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#8f8a7f]">
                   <CopyIdButton value={item.user_id} label="Discord User ID" />
                   <span>
-                    Ages {item.character_age ?? "—"} / {item.ooc_age ?? "—"}
+                    {item.character_age ?? "—"} / {item.ooc_age ?? "—"}
                   </span>
                   <TimestampText iso={item.submitted_at || item.created_at} mode="relative" />
                 </div>
 
-                <BotSyncBadge
-                  status={item.latestJob?.status ?? null}
-                  hasError={Boolean(item.latestJob?.last_error)}
-                />
+                <div className="pt-0.5">
+                  <BotSyncBadge
+                    status={item.latestJob?.status ?? null}
+                    hasError={Boolean(item.latestJob?.last_error)}
+                  />
+                </div>
 
                 <Link
                   href={`/staff/applications/${item.id}`}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-4 py-2 text-sm font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5e7eb]"
+                  className="dossier-btn-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2 px-4 py-2 text-sm font-semibold"
                 >
-                  <span>Review Dossier</span>
+                  <span>Review</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
@@ -645,29 +617,29 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
 
       {/* Pagination */}
       {data && totalPages > 1 ? (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-[#232732] bg-[#111318] px-4 py-3">
-          <p className="font-mono text-xs text-[#858e9e]">
-            Page <span className="text-[#f3f4f6]">{data.page}</span> of{" "}
-            <span className="text-[#f3f4f6]">{totalPages}</span>
+        <div className="flex items-center justify-between gap-3 border-t border-[#2c2b28] pt-4">
+          <p className="font-mono text-xs text-[#8f8a7f]">
+            Page <span className="text-[#ece8df]">{data.page}</span> of{" "}
+            <span className="text-[#ece8df]">{totalPages}</span>
           </p>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1 || refreshing}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-[#232732] bg-[#171a21] px-3 py-1.5 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-1.5 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[36px]"
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Previous</span>
             </button>
             <button
               type="button"
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={!data.hasMore || refreshing}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-[#232732] bg-[#171a21] px-3 py-1.5 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-1.5 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[36px]"
             >
               <span>Next</span>
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -676,43 +648,39 @@ export function StaffQueueClient({ initialUser }: StaffQueueClientProps) {
   );
 }
 
-function CountCard({
+function CountStat({
   label,
   value,
-  accent,
+  tone,
   active,
   onClick,
   className = "",
 }: {
   label: string;
   value: number | undefined;
-  accent: "amber" | "emerald" | "crimson" | "deepRed" | "slate";
+  tone: "brass" | "olive" | "brick" | "bone";
   active: boolean;
   onClick: () => void;
   className?: string;
 }) {
-  const dotColor = {
-    amber: "bg-[#d99a2b]",
-    emerald: "bg-[#34a874]",
-    crimson: "bg-[#d94f56]",
-    deepRed: "bg-[#b43b40]",
-    slate: "bg-[#788296]",
-  }[accent];
+  const numColor = {
+    brass: "text-[#d1b470]",
+    olive: "text-[#a8b482]",
+    brick: "text-[#d46a6a]",
+    bone: "text-[#ece8df]",
+  }[tone];
 
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`dossier-card min-h-[60px] w-full px-3 py-2.5 text-left transition-colors hover:border-[#343b4a] hover:bg-[#151821] sm:min-h-[76px] sm:px-4 sm:py-3.5 ${
-        active ? "border-[#f3f4f6]/45 bg-[#171a21]" : ""
+      className={`min-h-[68px] px-3.5 py-3 text-left transition-colors hover:bg-[#181816] ${
+        active ? "bg-[#181816] shadow-[inset_0_-2px_0_0_#ece8df]" : ""
       } ${className}`}
     >
-      <div className="flex items-center gap-1.5 text-[11px] text-[#9aa3b2] sm:gap-2 sm:text-xs">
-        <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} aria-hidden="true" />
-        <span className="truncate">{label}</span>
-      </div>
-      <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#f3f4f6] sm:mt-1.5 sm:text-2xl">
+      <div className="text-[11px] font-medium text-[#8f8a7f]">{label}</div>
+      <div className={`mt-1 font-mono text-2xl font-medium tabular-nums ${numColor}`}>
         {value !== undefined ? value : "—"}
       </div>
     </button>

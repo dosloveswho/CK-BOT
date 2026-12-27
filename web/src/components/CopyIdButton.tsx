@@ -43,13 +43,13 @@ export function CopyIdButton({ value, label, className = "" }: CopyIdButtonProps
       onClick={() => void handleCopy()}
       aria-label={copied ? `Copied ${label || value}` : `Copy ${label || value}`}
       title={copied ? "Copied" : `Copy ${label || value}`}
-      className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-md border border-[#232732] bg-[#171a21] px-2 py-0.5 font-mono text-[11px] text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] ${className}`}
+      className={`inline-flex min-h-[26px] items-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-[#141412] px-1.5 py-0.5 font-mono text-[11px] text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] ${className}`}
     >
       <span className="truncate">{label ?? value}</span>
       {copied ? (
-        <Check className="h-3 w-3 shrink-0 text-[#59c191]" aria-hidden="true" />
+        <Check className="h-3 w-3 shrink-0 text-[#a8b482]" aria-hidden="true" />
       ) : (
-        <Copy className="h-3 w-3 shrink-0 text-[#858e9e]" aria-hidden="true" />
+        <Copy className="h-3 w-3 shrink-0 text-[#8f8a7f]" aria-hidden="true" />
       )}
     </button>
   );

@@ -30,7 +30,7 @@ export function UserAvatar({ src, alt, size = 32, className = "" }: UserAvatarPr
         role="img"
         aria-label={alt}
         style={style}
-        className={`inline-flex shrink-0 items-center justify-center rounded-full border border-[#232732] bg-[#171a21] font-mono text-[11px] font-semibold text-[#c9d1df] ${className}`}
+        className={`inline-flex shrink-0 items-center justify-center rounded-full border border-[#2c2b28] bg-[#181816] font-mono text-[11px] font-semibold text-[#ece8df] ${className}`}
       >
         {extractInitial(alt)}
       </span>
@@ -46,7 +46,7 @@ export function UserAvatar({ src, alt, size = 32, className = "" }: UserAvatarPr
       unoptimized
       onError={() => setFailed(true)}
       style={style}
-      className={`shrink-0 rounded-full border border-[#232732] object-cover ${className}`}
+      className={`shrink-0 rounded-full border border-[#2c2b28] object-cover ${className}`}
     />
   );
 }

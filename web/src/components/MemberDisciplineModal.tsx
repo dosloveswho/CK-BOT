@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, Award, Loader2, ShieldAlert, Trash2, X } from "lucide-react";
+import { Loader2, Trash2, X } from "lucide-react";
 import type {
   ApiErrorResponse,
   MemberRecordRow,
@@ -24,31 +24,27 @@ const FOCUSABLE_SELECTOR =
 
 function recordTypeMeta(type: MemberRecordType): {
   label: string;
-  badgeClass: string;
+  textClass: string;
   activeClass: string;
-  icon: typeof ShieldAlert;
 } {
   switch (type) {
     case "STRIKE":
       return {
         label: "Strike",
-        badgeClass: "border-[#b43b40]/50 bg-[#b43b40]/15 text-[#f0a5a8]",
-        activeClass: "border-[#b43b40] bg-[#b43b40]/20 text-[#f7d9db]",
-        icon: ShieldAlert,
+        textClass: "border border-[#9e3535] px-1.5 py-0.5 text-[#d46a6a]",
+        activeClass: "border-[#9e3535] bg-[#141412] text-[#d46a6a]",
       };
     case "COMMENDATION":
       return {
         label: "Commendation",
-        badgeClass: "border-[#34a874]/40 bg-[#34a874]/12 text-[#7fd1aa]",
-        activeClass: "border-[#34a874] bg-[#34a874]/15 text-[#a8e2c5]",
-        icon: Award,
+        textClass: "text-[#a8b482]",
+        activeClass: "border-[#8d9968] bg-[#141412] text-[#a8b482]",
       };
     default:
       return {
         label: "Warning",
-        badgeClass: "border-[#d99a2b]/40 bg-[#d99a2b]/12 text-[#ecc16b]",
-        activeClass: "border-[#d99a2b] bg-[#d99a2b]/15 text-[#f1cf8a]",
-        icon: AlertTriangle,
+        textClass: "border border-[#c4a35a]/60 px-1.5 py-0.5 text-[#d1b470]",
+        activeClass: "border-[#c4a35a] bg-[#141412] text-[#d1b470]",
       };
   }
 }
@@ -197,7 +193,7 @@ export function MemberDisciplineModal({
       setExpiresDate("");
       setSendDm(false);
       showToast(
-        sendDm ? `${label} saved and Discord DM queued.` : `${label} saved to staff dossier.`,
+        sendDm ? `${label} saved and Discord DM queued.` : `${label} saved to staff notes.`,
         "success",
       );
       await loadRecords(member.user_id);
@@ -228,7 +224,7 @@ export function MemberDisciplineModal({
       }
       setConfirmDeleteId(null);
       setRecords((prev) => prev.filter((r) => r.id !== recordId));
-      showToast("Record deleted from staff dossier.", "success");
+      showToast("Record deleted.", "success");
       await onChanged();
     } catch {
       const msg = "Network error while deleting record.";
@@ -243,7 +239,7 @@ export function MemberDisciplineModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#040507]/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#0b0b0a]/80 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -256,17 +252,20 @@ export function MemberDisciplineModal({
     >
       <div
         ref={dialogRef}
-        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-[#232732] bg-[#111318] pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-xl sm:pb-0"
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-none border border-[#2c2b28] bg-[#181816] pb-[env(safe-area-inset-bottom)] sm:rounded-[2px] sm:pb-0"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[#232732] px-5 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-[#2c2b28] px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
-            <UserAvatar src={member.avatarUrl} alt={displayName} size={40} />
+            <UserAvatar src={member.avatarUrl} alt={displayName} size={36} />
             <div className="min-w-0">
-              <h2 id={titleId} className="text-base font-semibold text-[#f3f4f6]">
-                Discipline &amp; Commendations
+              <h2
+                id={titleId}
+                className="font-display text-2xl font-bold uppercase tracking-tight text-[#ece8df]"
+              >
+                Member Records
               </h2>
-              <p id={descId} className="mt-0.5 truncate font-mono text-[11px] text-[#858e9e]">
-                {displayName} · @{member.username} · Staff Only
+              <p id={descId} className="mt-0.5 truncate font-mono text-[11px] text-[#8f8a7f]">
+                {displayName} · @{member.username} · Staff only
               </p>
             </div>
           </div>
@@ -275,23 +274,19 @@ export function MemberDisciplineModal({
             onClick={onClose}
             disabled={submitting || deletingId !== null}
             aria-label="Close records modal"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#858e9e] transition-colors hover:bg-[#171a21] hover:text-[#f3f4f6] disabled:opacity-50 sm:h-8 sm:w-8"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] text-[#8f8a7f] transition-colors hover:bg-[#1e1e1b] hover:text-[#ece8df] disabled:opacity-50 sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+        <div className="flex-1 space-y-6 overflow-y-auto p-5">
           {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
 
-          <form
-            onSubmit={handleSubmit}
-            className="space-y-3.5 rounded-lg border border-[#232732] bg-[#171a21]/60 p-4"
-          >
+          <form onSubmit={handleSubmit} className="space-y-4 border-b border-[#2c2b28] pb-6">
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Record type">
               {(["WARNING", "STRIKE", "COMMENDATION"] as MemberRecordType[]).map((type) => {
                 const meta = recordTypeMeta(type);
-                const Icon = meta.icon;
                 const active = recordType === type;
                 return (
                   <button
@@ -300,14 +295,13 @@ export function MemberDisciplineModal({
                     role="radio"
                     aria-checked={active}
                     onClick={() => setRecordType(type)}
-                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-[34px] ${
+                    className={`inline-flex min-h-[40px] items-center rounded-[2px] border px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-[34px] ${
                       active
                         ? meta.activeClass
-                        : "border-[#232732] bg-[#111318] text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6]"
+                        : "border-[#2c2b28] text-[#b4afa3] hover:border-[#45433e] hover:text-[#ece8df]"
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{meta.label}</span>
+                    {meta.label}
                   </button>
                 );
               })}
@@ -315,10 +309,10 @@ export function MemberDisciplineModal({
 
             <div>
               <div className="mb-1 flex items-center justify-between">
-                <label htmlFor="discipline-reason" className="text-xs font-medium text-[#9aa3b2]">
+                <label htmlFor="discipline-reason" className="text-xs font-medium text-[#b4afa3]">
                   Reason / Note
                 </label>
-                <span className="font-mono text-[11px] text-[#858e9e]">{reason.length} / 500</span>
+                <span className="font-mono text-[11px] text-[#8f8a7f]">{reason.length} / 500</span>
               </div>
               <textarea
                 ref={reasonRef}
@@ -327,14 +321,14 @@ export function MemberDisciplineModal({
                 maxLength={500}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="Describe the incident, warning, or commendation…"
+                placeholder="Describe the incident, warning, or commendation..."
                 className="dossier-input resize-y"
               />
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-4">
-                <label className="flex items-center gap-2 text-xs text-[#9aa3b2]">
+                <label className="flex items-center gap-2 text-xs text-[#b4afa3]">
                   <span>Expires</span>
                   <input
                     type="date"
@@ -343,12 +337,12 @@ export function MemberDisciplineModal({
                     className="dossier-input w-auto py-1 font-mono text-xs"
                   />
                 </label>
-                <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 text-xs text-[#9aa3b2]">
+                <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 text-xs text-[#b4afa3]">
                   <input
                     type="checkbox"
                     checked={sendDm}
                     onChange={(e) => setSendDm(e.target.checked)}
-                    className="h-4 w-4 accent-[#d99a2b]"
+                    className="h-4 w-4 accent-[#c4a35a]"
                   />
                   <span>DM member &amp; log</span>
                 </label>
@@ -367,25 +361,22 @@ export function MemberDisciplineModal({
             </div>
           </form>
 
-          <div className="space-y-2.5">
-            <h3 className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#858e9e]">
+          <div>
+            <h3 className="text-xs font-medium uppercase tracking-wide text-[#8f8a7f]">
               History ({records.length})
             </h3>
             {loading ? (
-              <div className="space-y-2" role="status" aria-busy="true">
+              <div className="mt-3 divide-y divide-[#2c2b28] border-y border-[#2c2b28]" role="status" aria-busy="true">
                 {[1, 2].map((n) => (
-                  <div
-                    key={n}
-                    className="h-20 animate-pulse rounded-lg border border-[#232732]/60 bg-[#171a21]/60"
-                  />
+                  <div key={n} className="h-16 animate-pulse py-3" />
                 ))}
               </div>
             ) : records.length === 0 ? (
-              <p className="rounded-lg border border-[#232732] bg-[#171a21]/40 py-6 text-center text-xs text-[#858e9e]">
+              <p className="mt-3 border-t border-[#2c2b28] py-6 text-xs text-[#8f8a7f]">
                 No strikes, warnings, or commendations recorded for this member.
               </p>
             ) : (
-              <div className="space-y-2">
+              <div className="mt-2 divide-y divide-[#2c2b28] border-y border-[#2c2b28]">
                 {records.map((rec) => {
                   const meta = recordTypeMeta(rec.record_type);
                   const expired = rec.expires_at ? Date.parse(rec.expires_at) <= nowMs : false;
@@ -393,33 +384,31 @@ export function MemberDisciplineModal({
                   return (
                     <div
                       key={rec.id}
-                      className={`rounded-lg border border-[#232732] bg-[#171a21]/50 p-3.5 ${
-                        expired ? "opacity-65" : ""
-                      }`}
+                      className={`py-3.5 ${expired ? "opacity-60" : ""}`}
                     >
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2.5">
                             <span
-                              className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${meta.badgeClass}`}
+                              className={`inline-flex items-center rounded-[2px] text-[11px] font-medium uppercase tracking-wide ${meta.textClass}`}
                             >
                               {meta.label}
                             </span>
                             {expired ? (
-                              <span className="rounded-full border border-[#343b4a] bg-[#111318] px-2 py-0.5 font-mono text-[10px] text-[#858e9e]">
+                              <span className="font-mono text-[10px] uppercase text-[#8f8a7f]">
                                 Expired
                               </span>
                             ) : rec.expires_at ? (
-                              <span className="font-mono text-[10px] text-[#858e9e]">
+                              <span className="font-mono text-[10px] text-[#8f8a7f]">
                                 Expires <TimestampText iso={rec.expires_at} mode="datetime" />
                               </span>
                             ) : null}
                           </div>
-                          <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[#f3f4f6]">
+                          <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[#ece8df]">
                             {rec.reason}
                           </p>
-                          <p className="font-mono text-[10px] text-[#858e9e]">
-                            Issued by @{rec.issued_by_username} ·{" "}
+                          <p className="font-mono text-[10px] text-[#8f8a7f]">
+                            @{rec.issued_by_username} ·{" "}
                             <TimestampText iso={rec.created_at} mode="datetime" />
                           </p>
                         </div>
@@ -430,7 +419,7 @@ export function MemberDisciplineModal({
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
                               disabled={deletingId === rec.id}
-                              className="inline-flex min-h-[34px] items-center rounded-md border border-[#232732] bg-[#111318] px-2.5 text-[11px] font-medium text-[#9aa3b2] hover:text-[#f3f4f6]"
+                              className="inline-flex min-h-[34px] items-center rounded-[2px] border border-[#2c2b28] px-2.5 text-[11px] font-medium text-[#b4afa3] hover:text-[#ece8df]"
                             >
                               Cancel
                             </button>
@@ -453,7 +442,7 @@ export function MemberDisciplineModal({
                             disabled={deletingId !== null}
                             title="Delete record"
                             aria-label="Delete record"
-                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-lg text-[#858e9e] transition-colors hover:bg-[#b43b40]/15 hover:text-[#e6787d] disabled:opacity-45 sm:h-8 sm:w-8"
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-[2px] text-[#8f8a7f] transition-colors hover:bg-[#1e1e1b] hover:text-[#d46a6a] disabled:opacity-45 sm:h-8 sm:w-8"
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>

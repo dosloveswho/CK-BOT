@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CalendarOff, CheckCircle2, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 import type {
   ApiErrorResponse,
   LoaRequestRow,
@@ -21,22 +21,22 @@ import { useToast } from "./ToastProvider";
 
 const FILTERS: readonly LoaStatusFilter[] = ["ALL", "PENDING", "APPROVED", "REJECTED", "CANCELLED"];
 
-const STATUS_BADGE: Record<LoaStatus, { label: string; className: string }> = {
+const STATUS_META: Record<LoaStatus, { label: string; className: string }> = {
   PENDING: {
     label: "Pending",
-    className: "border-[#d99a2b]/35 bg-[#d99a2b]/10 text-[#e7b455]",
+    className: "rounded-[2px] border border-[#c4a35a]/60 px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-[#d1b470]",
   },
   APPROVED: {
     label: "Approved",
-    className: "border-[#34a874]/35 bg-[#34a874]/10 text-[#7fd1aa]",
+    className: "text-[11px] font-medium uppercase tracking-wide text-[#a8b482]",
   },
   REJECTED: {
     label: "Rejected",
-    className: "border-[#b43b40]/50 bg-[#b43b40]/15 text-[#f0a5a8]",
+    className: "text-[11px] font-medium uppercase tracking-wide text-[#d46a6a]",
   },
   CANCELLED: {
     label: "Cancelled",
-    className: "border-[#788296]/35 bg-[#788296]/10 text-[#9aa3b2]",
+    className: "text-[11px] font-medium uppercase tracking-wide text-[#8f8a7f]",
   },
 };
 
@@ -178,19 +178,14 @@ export function StaffLoaClient({ initialUser }: { initialUser: SessionUser | nul
     <div className="space-y-6">
       <header className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-              Administration · Attendance
-            </p>
-            <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
-              Leave of Absence Requests
-            </h1>
-          </div>
+          <h1 className="font-display text-3xl font-bold tracking-[0.02em] text-[#ece8df] sm:text-4xl">
+            Leave of Absence
+          </h1>
           <button
             type="button"
             onClick={() => void loadList(true)}
             disabled={refreshing || loading}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3.5 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>Refresh</span>
@@ -199,78 +194,72 @@ export function StaffLoaClient({ initialUser }: { initialUser: SessionUser | nul
         <StaffTabs active="loa" />
       </header>
 
-      <section className="dossier-card p-4 sm:p-5">
-        <div
-          className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
-          role="tablist"
-          aria-label="Filter LOA status"
-        >
-          {FILTERS.map((filter) => {
-            const active = status === filter;
-            const count = data?.counts?.[filter];
-            const label = filter === "ALL" ? "All" : STATUS_BADGE[filter].label;
-            return (
-              <button
-                key={filter}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setStatus(filter)}
-                className={`inline-flex min-h-[38px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-[34px] ${
-                  active
-                    ? "border-[#f3f4f6]/45 bg-[#1c2029] text-[#f3f4f6]"
-                    : "border-transparent text-[#9aa3b2] hover:bg-[#171a21] hover:text-[#f3f4f6]"
-                }`}
-              >
-                <span>{label}</span>
-                <span className="rounded bg-[#171a21] px-1.5 py-0.5 font-mono text-[10px] text-[#858e9e]">
-                  {count !== undefined ? count : "–"}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      <div
+        className="no-scrollbar flex flex-nowrap items-center gap-5 overflow-x-auto border-b border-[#2c2b28]"
+        role="tablist"
+        aria-label="Filter LOA status"
+      >
+        {FILTERS.map((filter) => {
+          const active = status === filter;
+          const count = data?.counts?.[filter];
+          const label = filter === "ALL" ? "All" : STATUS_META[filter].label;
+          return (
+            <button
+              key={filter}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setStatus(filter)}
+              className={`-mb-px inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap border-b-2 pb-2.5 pt-1 text-xs font-medium transition-colors sm:min-h-[38px] ${
+                active
+                  ? "border-[#ece8df] text-[#ece8df]"
+                  : "border-transparent text-[#8f8a7f] hover:text-[#ece8df]"
+              }`}
+            >
+              <span>{label}</span>
+              <span className="font-mono text-[11px] text-[#8f8a7f]">
+                {count !== undefined ? count : "–"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
       {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
 
       {loading && !data ? (
         <SkeletonList rows={4} />
       ) : items.length === 0 ? (
-        <section className="dossier-card flex flex-col items-center justify-center px-6 py-14 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#232732] bg-[#171a21] text-[#858e9e]">
-            <CalendarOff className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <h2 className="mt-4 text-base font-semibold text-[#f3f4f6]">No LOA requests</h2>
-          <p className="mt-1 max-w-sm text-sm text-[#9aa3b2]">
+        <section className="dossier-card px-6 py-14 text-center">
+          <h2 className="font-display text-xl font-semibold text-[#ece8df]">No LOA requests</h2>
+          <p className="mx-auto mt-1.5 max-w-sm text-sm text-[#8f8a7f]">
             No leave of absence requests match this status filter.
           </p>
         </section>
       ) : (
-        <div className="space-y-3">
+        <section className="dossier-card divide-y divide-[#2c2b28]">
           {items.map((item) => {
-            const badge = STATUS_BADGE[item.status] ?? STATUS_BADGE.CANCELLED;
+            const meta = STATUS_META[item.status] ?? STATUS_META.CANCELLED;
             const days = computeDurationDays(item.start_date, item.end_date);
             const isBusy = Boolean(busyById[item.id]);
 
             return (
-              <article key={item.id} className="dossier-card space-y-3.5 p-5">
+              <article
+                key={item.id}
+                className="space-y-3 p-5 transition-colors hover:bg-[#1e1e1b]"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-[#f3f4f6]">@{item.username}</span>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="text-sm font-semibold text-[#ece8df]">@{item.username}</span>
                       <CopyIdButton value={item.user_id} label="ID" />
-                      <span
-                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${badge.className}`}
-                      >
-                        {badge.label}
-                      </span>
+                      <span className={meta.className}>{meta.label}</span>
                     </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-[#c9d1df]">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs text-[#b4afa3]">
                       <span>
                         {item.start_date} → {item.end_date}
                       </span>
-                      <span className="text-[#858e9e]">
+                      <span className="text-[#8f8a7f]">
                         ({days} day{days === 1 ? "" : "s"})
                       </span>
                     </div>
@@ -278,16 +267,16 @@ export function StaffLoaClient({ initialUser }: { initialUser: SessionUser | nul
                   <TimestampText
                     iso={item.created_at}
                     mode="relative"
-                    className="shrink-0 font-mono text-[11px] text-[#858e9e]"
+                    className="shrink-0 font-mono text-[11px] text-[#8f8a7f]"
                   />
                 </div>
 
-                <p className="whitespace-pre-wrap break-words rounded-lg border border-[#232732] bg-[#171a21]/70 px-3.5 py-2.5 text-sm leading-relaxed text-[#c9d1df]">
+                <p className="whitespace-pre-wrap break-words border-l-2 border-[#2c2b28] pl-3 text-sm leading-relaxed text-[#b4afa3]">
                   {item.reason}
                 </p>
 
                 {item.reviewed_by_username ? (
-                  <p className="font-mono text-[11px] text-[#858e9e]">
+                  <p className="font-mono text-[11px] text-[#8f8a7f]">
                     Reviewed by @{item.reviewed_by_username}
                     {item.reviewed_at ? (
                       <>
@@ -299,14 +288,14 @@ export function StaffLoaClient({ initialUser }: { initialUser: SessionUser | nul
                 ) : null}
 
                 {item.review_note ? (
-                  <p className="whitespace-pre-wrap break-words text-xs text-[#9aa3b2]">
-                    <span className="font-medium text-[#f3f4f6]">Review Note: </span>
+                  <p className="whitespace-pre-wrap break-words text-xs text-[#8f8a7f]">
+                    <span className="font-medium text-[#ece8df]">Review Note: </span>
                     {item.review_note}
                   </p>
                 ) : null}
 
                 {item.status === "PENDING" ? (
-                  <div className="flex flex-col gap-2 border-t border-[#232732] pt-3.5 sm:flex-row">
+                  <div className="flex flex-col gap-2 pt-1 sm:flex-row">
                     <button
                       type="button"
                       disabled={isBusy}
@@ -315,9 +304,7 @@ export function StaffLoaClient({ initialUser }: { initialUser: SessionUser | nul
                     >
                       {isBusy ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                      ) : (
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
+                      ) : null}
                       <span>Approve LOA</span>
                     </button>
                     <button
@@ -329,7 +316,6 @@ export function StaffLoaClient({ initialUser }: { initialUser: SessionUser | nul
                       }}
                       className="dossier-btn-danger min-h-[44px] px-4 text-xs sm:min-h-[36px]"
                     >
-                      <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Reject</span>
                     </button>
                   </div>
@@ -337,7 +323,7 @@ export function StaffLoaClient({ initialUser }: { initialUser: SessionUser | nul
               </article>
             );
           })}
-        </div>
+        </section>
       )}
 
       <ConfirmReasonModal

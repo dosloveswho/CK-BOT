@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2, Megaphone, Pin, PinOff, Trash2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 import type {
   AnnouncementKind,
   AnnouncementRow,
@@ -22,19 +22,19 @@ const KINDS: readonly AnnouncementKind[] = ["NOTICE", "PROMOTION", "RULE_UPDATE"
 const KIND_META: Record<AnnouncementKind, { label: string; className: string }> = {
   NOTICE: {
     label: "Notice",
-    className: "border-[#343b4a] bg-[#171a21] text-[#c9d1df]",
+    className: "text-[#b4afa3]",
   },
   PROMOTION: {
     label: "Promotion",
-    className: "border-[#34a874]/35 bg-[#34a874]/10 text-[#7fd1aa]",
+    className: "text-[#a8b482]",
   },
   RULE_UPDATE: {
     label: "Rule Update",
-    className: "border-[#d99a2b]/35 bg-[#d99a2b]/10 text-[#e7b455]",
+    className: "text-[#d1b470]",
   },
   OPS: {
     label: "Operations",
-    className: "border-[#b43b40]/50 bg-[#b43b40]/15 text-[#f0a5a8]",
+    className: "text-[#d46a6a]",
   },
 };
 
@@ -203,32 +203,28 @@ export function StaffAnnouncementsClient({ initialUser }: { initialUser: Session
   return (
     <div className="space-y-6">
       <header className="space-y-3">
-        <div>
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-            Administration · Broadcasts
-          </p>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
-            Announcements &amp; News
-          </h1>
-        </div>
+        <h1 className="font-display text-3xl font-bold tracking-[0.02em] text-[#ece8df] sm:text-4xl">
+          Announcements
+        </h1>
         <StaffTabs active="news" />
       </header>
 
       {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
 
       <form onSubmit={handlePublish} className="dossier-card space-y-4 p-5 sm:p-6">
-        <div className="flex items-center gap-2 border-b border-[#232732] pb-3">
-          <Megaphone className="h-4 w-4 text-[#d99a2b]" aria-hidden="true" />
-          <h2 className="text-base font-semibold text-[#f3f4f6]">Publish Announcement</h2>
+        <div className="border-b border-[#2c2b28] pb-3">
+          <h2 className="font-display text-xl font-semibold text-[#ece8df]">
+            Publish Announcement
+          </h2>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <label htmlFor="ann-title" className="text-xs font-medium text-[#9aa3b2]">
+              <label htmlFor="ann-title" className="text-xs font-medium text-[#b4afa3]">
                 Title
               </label>
-              <span className="font-mono text-[11px] text-[#858e9e]">{title.trim().length} / 120</span>
+              <span className="font-mono text-[11px] text-[#8f8a7f]">{title.trim().length} / 120</span>
             </div>
             <input
               id="ann-title"
@@ -238,19 +234,19 @@ export function StaffAnnouncementsClient({ initialUser }: { initialUser: Session
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Brief headline…"
-              className="dossier-input min-h-[44px] sm:min-h-0"
+              className="dossier-input min-h-[44px] text-base sm:min-h-0 sm:text-sm"
             />
           </div>
 
           <div>
-            <label htmlFor="ann-kind" className="mb-1 block text-xs font-medium text-[#9aa3b2]">
+            <label htmlFor="ann-kind" className="mb-1 block text-xs font-medium text-[#b4afa3]">
               Category
             </label>
             <select
               id="ann-kind"
               value={kind}
               onChange={(e) => setKind(e.target.value as AnnouncementKind)}
-              className="dossier-input min-h-[44px] sm:min-h-0"
+              className="dossier-input min-h-[44px] text-base sm:min-h-0 sm:text-sm"
             >
               {KINDS.map((k) => (
                 <option key={k} value={k}>
@@ -263,10 +259,10 @@ export function StaffAnnouncementsClient({ initialUser }: { initialUser: Session
 
         <div>
           <div className="mb-1 flex items-center justify-between">
-            <label htmlFor="ann-body" className="text-xs font-medium text-[#9aa3b2]">
+            <label htmlFor="ann-body" className="text-xs font-medium text-[#b4afa3]">
               Message
             </label>
-            <span className="font-mono text-[11px] text-[#858e9e]">{body.trim().length} / 2000</span>
+            <span className="font-mono text-[11px] text-[#8f8a7f]">{body.trim().length} / 2000</span>
           </div>
           <textarea
             id="ann-body"
@@ -276,35 +272,35 @@ export function StaffAnnouncementsClient({ initialUser }: { initialUser: Session
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="Write the announcement shown on the homepage (and optionally posted to Discord)…"
-            className="dossier-input resize-y"
+            className="dossier-input resize-y text-base sm:text-sm"
           />
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-4">
-              <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 text-xs text-[#c9d1df]">
+            <div className="flex flex-wrap items-center gap-5">
+              <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 text-xs text-[#b4afa3] sm:min-h-[32px]">
                 <input
                   type="checkbox"
                   checked={pinned}
                   onChange={(e) => setPinned(e.target.checked)}
-                  className="h-4 w-4 accent-[#d99a2b]"
+                  className="h-4 w-4 accent-[#c4a35a]"
                 />
                 <span>Pin to top</span>
               </label>
-              <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 text-xs text-[#c9d1df]">
+              <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 text-xs text-[#b4afa3] sm:min-h-[32px]">
                 <input
                   type="checkbox"
                   checked={postToDiscord}
                   onChange={(e) => setPostToDiscord(e.target.checked)}
-                  className="h-4 w-4 accent-[#d99a2b]"
+                  className="h-4 w-4 accent-[#c4a35a]"
                 />
                 <span>Post to Discord</span>
               </label>
             </div>
-            <p className="text-[11px] text-[#858e9e]">
+            <p className="text-[11px] text-[#8f8a7f]">
               Discord posting uses the Announcement Channel ID configured in{" "}
-              <Link href="/staff/settings" className="text-[#e7b455] hover:underline">
+              <Link href="/staff/settings" className="text-[#d1b470] hover:underline">
                 Staff Settings
               </Link>
               .
@@ -318,9 +314,7 @@ export function StaffAnnouncementsClient({ initialUser }: { initialUser: Session
           >
             {submitting ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Megaphone className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
+            ) : null}
             <span>Publish Announcement</span>
           </button>
         </div>
@@ -329,40 +323,42 @@ export function StaffAnnouncementsClient({ initialUser }: { initialUser: Session
       {loading ? (
         <SkeletonList rows={4} />
       ) : items.length === 0 ? (
-        <section className="dossier-card py-12 text-center text-sm text-[#9aa3b2]">
+        <section className="dossier-card py-12 text-center text-sm text-[#8f8a7f]">
           No announcements published yet.
         </section>
       ) : (
-        <section className="space-y-3">
+        <section className="dossier-card divide-y divide-[#2c2b28]">
           {items.map((item) => {
             const meta = KIND_META[item.kind] ?? KIND_META.NOTICE;
             const isBusy = Boolean(busyById[item.id]);
             const confirmingDelete = confirmDeleteId === item.id;
 
             return (
-              <article key={item.id} className="dossier-card space-y-3 p-5">
+              <article
+                key={item.id}
+                className="space-y-3 p-5 transition-colors hover:bg-[#1e1e1b]"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-3">
                       {item.pinned ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#d99a2b]/40 bg-[#d99a2b]/12 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#e7b455]">
-                          <Pin className="h-3 w-3" aria-hidden="true" />
-                          <span>Pinned</span>
+                        <span className="rounded-[2px] border border-[#c4a35a]/60 px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-[#d1b470]">
+                          Pinned
                         </span>
                       ) : null}
                       <span
-                        className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${meta.className}`}
+                        className={`text-[11px] font-medium uppercase tracking-wide ${meta.className}`}
                       >
                         {meta.label}
                       </span>
                       {item.discord_posted ? (
-                        <span className="rounded-full border border-[#34a874]/35 bg-[#34a874]/10 px-2 py-0.5 font-mono text-[10px] text-[#7fd1aa]">
+                        <span className="text-[11px] font-medium uppercase tracking-wide text-[#a8b482]">
                           Discord Posted
                         </span>
                       ) : null}
                     </div>
-                    <h3 className="text-base font-semibold text-[#f3f4f6]">{item.title}</h3>
-                    <p className="font-mono text-[11px] text-[#858e9e]">
+                    <h3 className="text-base font-semibold text-[#ece8df]">{item.title}</h3>
+                    <p className="font-mono text-[11px] text-[#8f8a7f]">
                       By @{item.created_by_username} ·{" "}
                       <TimestampText iso={item.created_at} mode="relative" />
                     </p>
@@ -373,13 +369,8 @@ export function StaffAnnouncementsClient({ initialUser }: { initialUser: Session
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleTogglePin(item)}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#232732] bg-[#171a21] px-3 text-xs font-medium text-[#c9d1df] hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-45 sm:min-h-[32px]"
+                      className="inline-flex min-h-[40px] items-center rounded-[2px] border border-[#2c2b28] bg-transparent px-3 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-45 sm:min-h-[32px]"
                     >
-                      {item.pinned ? (
-                        <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
-                      ) : (
-                        <Pin className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
                       <span>{item.pinned ? "Unpin" : "Pin"}</span>
                     </button>
 
@@ -389,7 +380,7 @@ export function StaffAnnouncementsClient({ initialUser }: { initialUser: Session
                           type="button"
                           disabled={isBusy}
                           onClick={() => setConfirmDeleteId(null)}
-                          className="inline-flex min-h-[38px] items-center rounded-lg border border-[#232732] bg-[#171a21] px-2.5 text-xs text-[#9aa3b2] hover:text-[#f3f4f6] sm:min-h-[32px]"
+                          className="inline-flex min-h-[40px] items-center rounded-[2px] border border-[#2c2b28] bg-transparent px-2.5 text-xs text-[#b4afa3] hover:border-[#45433e] hover:text-[#ece8df] sm:min-h-[32px]"
                         >
                           Cancel
                         </button>
@@ -397,7 +388,7 @@ export function StaffAnnouncementsClient({ initialUser }: { initialUser: Session
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleDelete(item.id)}
-                          className="dossier-btn-danger min-h-[38px] px-3 text-xs sm:min-h-[32px]"
+                          className="dossier-btn-danger min-h-[40px] px-3 text-xs sm:min-h-[32px]"
                         >
                           {isBusy ? (
                             <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -411,7 +402,7 @@ export function StaffAnnouncementsClient({ initialUser }: { initialUser: Session
                         disabled={isBusy}
                         onClick={() => setConfirmDeleteId(item.id)}
                         aria-label={`Delete ${item.title}`}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#232732] bg-[#171a21] px-3 text-xs font-medium text-[#9aa3b2] hover:border-[#b43b40]/50 hover:text-[#e6787d] disabled:opacity-45 sm:min-h-[32px]"
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-transparent px-3 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#9e3535] hover:text-[#d46a6a] disabled:opacity-45 sm:min-h-[32px]"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Delete</span>
@@ -420,7 +411,7 @@ export function StaffAnnouncementsClient({ initialUser }: { initialUser: Session
                   </div>
                 </div>
 
-                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[#c9d1df]">
+                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[#b4afa3]">
                   {item.body}
                 </p>
               </article>

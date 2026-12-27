@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, Users, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { roleColorToHex } from "@/lib/formatting";
 import type { DivisionConfig, GuildRoleCacheRow } from "@/lib/types";
 import { UserAvatar } from "./UserAvatar";
@@ -93,44 +93,44 @@ export function PublicRosterClient({
   const hasActiveFilter = search.trim().length > 0 || divisionFilter !== "ALL";
 
   return (
-    <div className="space-y-6">
-      <section className="dossier-card space-y-4 p-4 sm:p-5">
+    <div className="space-y-8">
+      {/* Controls strip — flat, unboxed */}
+      <div className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:max-w-sm">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#858e9e]"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8f8a7f]"
               aria-hidden="true"
             />
             <input
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search member or division…"
+              placeholder="Search member or division..."
               aria-label="Search roster"
-              className="dossier-input pl-9 pr-10"
+              className="dossier-input min-h-[44px] pl-9 pr-10 sm:min-h-0"
             />
             {search ? (
               <button
                 type="button"
                 onClick={() => setSearch("")}
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-[#858e9e] hover:text-[#f3f4f6]"
+                className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[2px] text-[#8f8a7f] hover:text-[#ece8df]"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-mono text-xs text-[#858e9e]">
-              {filteredMembers.length}{" "}
-              {filteredMembers.length === 1 ? "member" : "members"}
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="font-mono text-xs text-[#8f8a7f]">
+              {filteredMembers.length} {filteredMembers.length === 1 ? "member" : "members"}
             </span>
             {emptyCount > 0 ? (
               <button
                 type="button"
                 onClick={() => setShowEmptyRanks((prev) => !prev)}
-                className="inline-flex min-h-[36px] items-center rounded-lg border border-[#232732] bg-[#171a21] px-3 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6]"
+                className="min-h-[36px] text-xs text-[#b4afa3] underline-offset-4 hover:text-[#ece8df] hover:underline"
               >
                 {showEmptyRanks ? "Hide empty ranks" : `Show empty ranks (${emptyCount})`}
               </button>
@@ -139,17 +139,14 @@ export function PublicRosterClient({
         </div>
 
         {divisions.length > 0 ? (
-          <div className="no-scrollbar -mx-4 flex items-center gap-1.5 overflow-x-auto border-t border-[#232732]/70 px-4 pt-3 sm:mx-0 sm:flex-wrap sm:px-0">
-            <span className="mr-1 shrink-0 font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-              Division:
-            </span>
+          <div className="no-scrollbar -mx-4 flex items-center gap-4 overflow-x-auto border-b border-[#2c2b28] px-4 sm:mx-0 sm:flex-wrap sm:px-0">
             <button
               type="button"
               onClick={() => setDivisionFilter("ALL")}
-              className={`inline-flex min-h-[36px] shrink-0 items-center whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`-mb-px inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap border-b-2 text-xs font-medium transition-colors sm:min-h-[34px] ${
                 divisionFilter === "ALL"
-                  ? "border-[#343b4a] bg-[#1c2029] text-[#f3f4f6]"
-                  : "border-transparent text-[#9aa3b2] hover:bg-[#171a21] hover:text-[#f3f4f6]"
+                  ? "border-[#ece8df] text-[#ece8df]"
+                  : "border-transparent text-[#b4afa3] hover:text-[#ece8df]"
               }`}
             >
               All ({members.length})
@@ -161,19 +158,19 @@ export function PublicRosterClient({
                   key={div.id}
                   type="button"
                   onClick={() => setDivisionFilter(div.name)}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  className={`-mb-px inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 text-xs font-medium transition-colors sm:min-h-[34px] ${
                     divisionFilter === div.name
-                      ? "border-[#343b4a] bg-[#1c2029] text-[#f3f4f6]"
-                      : "border-transparent text-[#9aa3b2] hover:bg-[#171a21] hover:text-[#f3f4f6]"
+                      ? "border-[#ece8df] text-[#ece8df]"
+                      : "border-transparent text-[#b4afa3] hover:text-[#ece8df]"
                   }`}
                 >
                   <span
-                    className="h-2 w-2 shrink-0 rounded-full"
+                    className="h-2 w-2 shrink-0 rounded-[1px]"
                     style={{ backgroundColor: div.color }}
                     aria-hidden="true"
                   />
                   <span>{div.name}</span>
-                  <span className="font-mono text-[10px] text-[#858e9e]">{count}</span>
+                  <span className="font-mono text-[11px] text-[#8f8a7f]">{count}</span>
                 </button>
               );
             })}
@@ -181,33 +178,30 @@ export function PublicRosterClient({
               <button
                 type="button"
                 onClick={() => setDivisionFilter("__NONE__")}
-                className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`-mb-px inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 text-xs font-medium transition-colors sm:min-h-[34px] ${
                   divisionFilter === "__NONE__"
-                    ? "border-[#343b4a] bg-[#1c2029] text-[#f3f4f6]"
-                    : "border-transparent text-[#9aa3b2] hover:bg-[#171a21] hover:text-[#f3f4f6]"
+                    ? "border-[#ece8df] text-[#ece8df]"
+                    : "border-transparent text-[#b4afa3] hover:text-[#ece8df]"
                 }`}
               >
                 <span>Unassigned</span>
-                <span className="font-mono text-[10px] text-[#858e9e]">
+                <span className="font-mono text-[11px] text-[#8f8a7f]">
                   {divisionCounts.unassigned}
                 </span>
               </button>
             ) : null}
           </div>
         ) : null}
-      </section>
+      </div>
 
       {visibleGroups.length === 0 ? (
-        <section className="dossier-card flex flex-col items-center justify-center px-6 py-14 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#232732] bg-[#171a21] text-[#858e9e]">
-            <Users className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <h2 className="mt-4 text-base font-semibold text-[#f3f4f6]">
-            {hasActiveFilter ? "No matching members" : "Roster is currently empty"}
+        <section className="border-t border-[#2c2b28] py-12 text-center">
+          <h2 className="font-display text-2xl font-bold uppercase tracking-tight text-[#ece8df]">
+            {hasActiveFilter ? "No Matches" : "Roster Empty"}
           </h2>
-          <p className="mt-1 max-w-sm text-sm text-[#9aa3b2]">
+          <p className="mt-1 text-sm text-[#b4afa3]">
             {hasActiveFilter
-              ? "Try clearing your search or selecting another division filter."
+              ? "Clear your search or choose another division."
               : "Synced faction members will appear here once assigned a rank."}
           </p>
           {hasActiveFilter ? (
@@ -217,49 +211,51 @@ export function PublicRosterClient({
                 setSearch("");
                 setDivisionFilter("ALL");
               }}
-              className="mt-5 inline-flex min-h-[40px] items-center rounded-lg border border-[#343b4a] bg-[#171a21] px-4 text-xs font-medium text-[#f3f4f6] transition-colors hover:bg-[#1c2029]"
+              className="mt-4 inline-flex min-h-[40px] items-center rounded-[2px] border border-[#45433e] px-4 text-xs font-medium text-[#ece8df] hover:border-[#ece8df]"
             >
               Clear Filters
             </button>
           ) : null}
         </section>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-10">
           {visibleGroups.map(({ role, members: rankMembers }) => (
-            <section key={role.role_id} className="dossier-card p-5 sm:p-6">
-              <div className="flex items-center justify-between border-b border-[#232732] pb-3">
+            <section key={role.role_id}>
+              <div className="flex items-baseline justify-between gap-4 border-b border-[#2c2b28] pb-2">
                 <div className="flex items-center gap-2.5">
                   <span
-                    className="h-3 w-3 shrink-0 rounded-full ring-1 ring-white/15"
+                    className="h-2.5 w-2.5 shrink-0 rounded-[1px]"
                     style={{ backgroundColor: roleColorToHex(role.color) }}
                     aria-hidden="true"
                   />
-                  <h2 className="text-base font-semibold text-[#f3f4f6]">{role.name}</h2>
+                  <h2 className="font-display text-xl font-bold uppercase tracking-tight text-[#ece8df]">
+                    {role.name}
+                  </h2>
                 </div>
-                <span className="font-mono text-xs text-[#858e9e]">{rankMembers.length}</span>
+                <span className="font-mono text-xs text-[#8f8a7f]">{rankMembers.length}</span>
               </div>
 
               {rankMembers.length === 0 ? (
-                <p className="mt-3 text-xs text-[#858e9e]">No members currently at this rank.</p>
+                <p className="py-3 text-xs text-[#8f8a7f]">No members at this rank.</p>
               ) : (
-                <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="divide-y divide-[#2c2b28] border-b border-[#2c2b28] sm:grid sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
                   {rankMembers.map((member) => (
                     <div
                       key={member.id}
-                      className="flex items-center gap-3 rounded-lg border border-[#232732] bg-[#171a21]/70 px-3 py-2.5"
+                      className="flex items-center gap-3 py-3 sm:border-b sm:border-[#2c2b28] sm:pr-4"
                     >
-                      <UserAvatar src={member.avatarUrl} alt={member.name} size={32} />
+                      <UserAvatar src={member.avatarUrl} alt={member.name} size={28} />
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium text-[#f3f4f6]">
+                        <div className="truncate text-sm font-medium text-[#ece8df]">
                           {member.name}
                         </div>
                         {member.division ? (
-                          <div className="mt-0.5 inline-flex max-w-full items-center gap-1.5 font-mono text-[11px] text-[#9aa3b2]">
+                          <div className="mt-0.5 inline-flex max-w-full items-center gap-1.5 text-xs text-[#b4afa3]">
                             <span
-                              className="h-1.5 w-1.5 shrink-0 rounded-full"
+                              className="h-1.5 w-1.5 shrink-0 rounded-[1px]"
                               style={{
                                 backgroundColor:
-                                  divisionColorMap.get(member.division) ?? "#858e9e",
+                                  divisionColorMap.get(member.division) ?? "#8f8a7f",
                               }}
                               aria-hidden="true"
                             />

@@ -25,11 +25,8 @@ const TABS: Array<{ key: StaffTabKey; label: string; href: string }> = [
 
 export function StaffTabs({ active }: { active: StaffTabKey }) {
   return (
-    <div className="no-scrollbar -mx-4 mt-3 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-      <nav
-        aria-label="Staff sections"
-        className="inline-flex min-w-max flex-nowrap items-center gap-1 rounded-lg border border-[#232732] bg-[#111318] p-1"
-      >
+    <div className="no-scrollbar -mx-4 mt-3 overflow-x-auto border-b border-[#2c2b28] px-4 sm:mx-0 sm:px-0">
+      <nav aria-label="Staff sections" className="inline-flex min-w-max flex-nowrap items-stretch gap-5">
         {TABS.map((tab) => {
           const isActive = tab.key === active;
           return (
@@ -37,10 +34,10 @@ export function StaffTabs({ active }: { active: StaffTabKey }) {
               key={tab.key}
               href={tab.href}
               aria-current={isActive ? "page" : undefined}
-              className={`inline-flex min-h-[38px] shrink-0 items-center whitespace-nowrap rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-[34px] ${
+              className={`-mb-px inline-flex min-h-[42px] shrink-0 items-center whitespace-nowrap border-b-2 text-xs font-medium transition-colors sm:min-h-[36px] ${
                 isActive
-                  ? "bg-[#1c2029] text-[#f3f4f6]"
-                  : "text-[#9aa3b2] hover:bg-[#171a21] hover:text-[#f3f4f6]"
+                  ? "border-[#ece8df] text-[#ece8df]"
+                  : "border-transparent text-[#b4afa3] hover:text-[#ece8df]"
               }`}
             >
               {tab.label}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Ban, Loader2, Search, Trash2, X } from "lucide-react";
+import { Loader2, Search, Trash2, X } from "lucide-react";
 import type { ApiErrorResponse, BlacklistRow, SessionUser } from "@/lib/types";
 import { CopyIdButton } from "./CopyIdButton";
 import { InlineAlert } from "./InlineAlert";
@@ -154,12 +154,9 @@ export function StaffBlacklistClient({ initialUser }: { initialUser: SessionUser
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-          Administration · Access Control
-        </p>
-        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
-          Application Blacklist
+      <header className="space-y-3">
+        <h1 className="font-display text-3xl font-bold tracking-[0.02em] text-[#ece8df] sm:text-4xl">
+          Blacklist
         </h1>
         <StaffTabs active="blacklist" />
       </header>
@@ -168,7 +165,7 @@ export function StaffBlacklistClient({ initialUser }: { initialUser: SessionUser
 
       <form onSubmit={handleAdd} className="dossier-card grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
         <div>
-          <label htmlFor="bl-user-id" className="mb-1 block text-xs font-medium text-[#9aa3b2]">
+          <label htmlFor="bl-user-id" className="mb-1 block text-xs font-medium text-[#b4afa3]">
             Discord User ID
           </label>
           <input
@@ -181,7 +178,7 @@ export function StaffBlacklistClient({ initialUser }: { initialUser: SessionUser
           />
         </div>
         <div>
-          <label htmlFor="bl-character-name" className="mb-1 block text-xs font-medium text-[#9aa3b2]">
+          <label htmlFor="bl-character-name" className="mb-1 block text-xs font-medium text-[#b4afa3]">
             Character Name
           </label>
           <input
@@ -194,7 +191,7 @@ export function StaffBlacklistClient({ initialUser }: { initialUser: SessionUser
           />
         </div>
         <div>
-          <label htmlFor="bl-expires-at" className="mb-1 block text-xs font-medium text-[#9aa3b2]">
+          <label htmlFor="bl-expires-at" className="mb-1 block text-xs font-medium text-[#b4afa3]">
             Expires (optional, end of day UTC)
           </label>
           <input
@@ -207,8 +204,8 @@ export function StaffBlacklistClient({ initialUser }: { initialUser: SessionUser
         </div>
         <div className="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-end lg:col-span-3">
           <div className="flex-1">
-            <label htmlFor="bl-reason" className="mb-1 block text-xs font-medium text-[#9aa3b2]">
-              Reason <span className="text-[#e6787d]">*</span>
+            <label htmlFor="bl-reason" className="mb-1 block text-xs font-medium text-[#b4afa3]">
+              Reason <span className="text-[#d46a6a]">*</span>
             </label>
             <input
               id="bl-reason"
@@ -224,19 +221,19 @@ export function StaffBlacklistClient({ initialUser }: { initialUser: SessionUser
           <button
             type="submit"
             disabled={submitting || (!userId.trim() && !characterName.trim()) || !reason.trim()}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg border border-[#b43b40] bg-[#b43b40] px-4 py-2 text-xs font-semibold text-[#f3f4f6] hover:bg-[#c5444a] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[36px]"
+            className="dossier-btn-danger min-h-[44px] shrink-0 px-4 py-2 text-xs sm:min-h-[36px]"
           >
-            {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />}
+            {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
             <span>Add Entry</span>
           </button>
         </div>
       </form>
 
-      <section className="dossier-card space-y-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2c2b28] pb-3">
           <div className="relative w-full sm:max-w-xs">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#858e9e]"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8f8a7f]"
               aria-hidden="true"
             />
             <input
@@ -252,13 +249,13 @@ export function StaffBlacklistClient({ initialUser }: { initialUser: SessionUser
                 type="button"
                 onClick={() => setSearch("")}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#858e9e] hover:text-[#f3f4f6]"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-[2px] p-1 text-[#8f8a7f] hover:text-[#ece8df]"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             ) : null}
           </div>
-          <span className="font-mono text-xs text-[#858e9e]">
+          <span className="font-mono text-xs text-[#8f8a7f]">
             {filteredItems.length} / {items.length} entries
           </span>
         </div>
@@ -266,23 +263,23 @@ export function StaffBlacklistClient({ initialUser }: { initialUser: SessionUser
         {loading ? (
           <SkeletonList rows={4} />
         ) : filteredItems.length === 0 ? (
-          <div className="py-10 text-center">
-            <p className="text-sm text-[#9aa3b2]">
+          <div className="dossier-card px-6 py-12 text-center">
+            <p className="text-sm text-[#8f8a7f]">
               {search ? "No blacklist entries match your search." : "No blacklisted users or character names."}
             </p>
             {search ? (
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-3.5 py-1.5 text-xs font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb] sm:min-h-0"
+                className="dossier-btn-primary mt-4 min-h-[40px] px-3.5 py-1.5 text-xs sm:min-h-0"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Clear Search</span>
               </button>
             ) : null}
           </div>
         ) : (
-          <div className="space-y-2.5">
+          <div className="dossier-card divide-y divide-[#2c2b28]">
             {filteredItems.map((entry) => {
               const expired = entry.expires_at ? Date.parse(entry.expires_at) <= nowMs : false;
               const isConfirming = confirmDeleteId === entry.id;
@@ -290,32 +287,34 @@ export function StaffBlacklistClient({ initialUser }: { initialUser: SessionUser
               return (
                 <div
                   key={entry.id}
-                  className={`flex flex-col gap-3 rounded-lg border border-[#232732] bg-[#171a21]/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${
-                    expired ? "opacity-65" : ""
+                  className={`flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-[#1e1e1b] sm:flex-row sm:items-center sm:justify-between ${
+                    expired ? "opacity-60" : ""
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       {entry.user_id ? (
                         <CopyIdButton value={entry.user_id} label="Discord User ID" />
                       ) : null}
                       {entry.character_name ? (
-                        <span className="text-sm font-medium text-[#f3f4f6]">{entry.character_name}</span>
+                        <span className="text-sm font-medium text-[#ece8df]">{entry.character_name}</span>
                       ) : null}
                       {expired ? (
-                        <span className="rounded-full border border-[#343b4a] bg-[#111318] px-2 py-0.5 font-mono text-[10px] text-[#858e9e]">
+                        <span className="text-[11px] font-medium uppercase tracking-wide text-[#8f8a7f]">
                           Expired
                         </span>
                       ) : entry.expires_at ? (
-                        <span className="font-mono text-[10px] text-[#e7b455]">
+                        <span className="font-mono text-[11px] text-[#d1b470]">
                           Expires <TimestampText iso={entry.expires_at} mode="datetime" />
                         </span>
                       ) : (
-                        <span className="font-mono text-[10px] text-[#e6787d]">Permanent</span>
+                        <span className="text-[11px] font-medium uppercase tracking-wide text-[#d46a6a]">
+                          Permanent
+                        </span>
                       )}
                     </div>
-                    <p className="mt-1 break-words text-xs text-[#9aa3b2]">{entry.reason}</p>
-                    <p className="mt-0.5 font-mono text-[10px] text-[#858e9e]">
+                    <p className="mt-1 break-words text-xs text-[#b4afa3]">{entry.reason}</p>
+                    <p className="mt-0.5 font-mono text-[11px] text-[#8f8a7f]">
                       Added by @{entry.added_by_username} · <TimestampText iso={entry.created_at} mode="relative" />
                     </p>
                   </div>
@@ -326,16 +325,16 @@ export function StaffBlacklistClient({ initialUser }: { initialUser: SessionUser
                         type="button"
                         disabled={isDeleting}
                         onClick={() => void handleDelete(entry.id)}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#b43b40] bg-[#b43b40] px-3 py-1.5 text-xs font-semibold text-[#f3f4f6] hover:bg-[#c5444a] disabled:opacity-50 sm:min-h-0"
+                        className="dossier-btn-danger min-h-[44px] px-3 py-1.5 text-xs sm:min-h-[32px]"
                       >
-                        {isDeleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                        {isDeleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
                         <span>Confirm Remove</span>
                       </button>
                       <button
                         type="button"
                         disabled={isDeleting}
                         onClick={() => setConfirmDeleteId(null)}
-                        className="min-h-[40px] rounded-lg border border-[#232732] bg-[#111318] px-3 py-1.5 text-xs text-[#9aa3b2] hover:text-[#f3f4f6] sm:min-h-0"
+                        className="min-h-[44px] rounded-[2px] border border-[#2c2b28] bg-transparent px-3 py-1.5 text-xs text-[#b4afa3] hover:border-[#45433e] hover:text-[#ece8df] sm:min-h-[32px]"
                       >
                         Cancel
                       </button>
@@ -345,7 +344,7 @@ export function StaffBlacklistClient({ initialUser }: { initialUser: SessionUser
                       type="button"
                       disabled={deletingId !== null}
                       onClick={() => setConfirmDeleteId(entry.id)}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#232732] bg-[#111318] px-3 py-1.5 text-xs text-[#9aa3b2] hover:border-[#d94f56]/50 hover:text-[#e6787d] disabled:opacity-45 sm:min-h-0"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-transparent px-3 py-1.5 text-xs text-[#b4afa3] transition-colors hover:border-[#9e3535] hover:text-[#d46a6a] disabled:opacity-45 sm:min-h-[32px]"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Remove</span>

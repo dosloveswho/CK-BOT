@@ -2,21 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  Clock,
-  History,
-  Loader2,
-  Lock,
-  MessageSquare,
-  RefreshCw,
-  RotateCcw,
-  ShieldAlert,
-  UserCheck,
-  XCircle,
-} from "lucide-react";
+import { ArrowLeft, Loader2, RefreshCw, RotateCcw } from "lucide-react";
 import {
   formatAgreementVersion,
   formatJobTypeLabel,
@@ -92,7 +78,7 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
   const [forbiddenMessage, setForbiddenMessage] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
 
-  // Empty default on Approve role selection — prevents accidental wrong-rank grants!
+  // Empty default on Approve role selection — prevents accidental wrong-rank grants.
   const [selectedRoleId, setSelectedRoleId] = useState<string>("");
   const [promoteRoleId, setPromoteRoleId] = useState<string>("");
   const [promoteReason, setPromoteReason] = useState<string>("");
@@ -145,7 +131,7 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
         if (res.status === 403) {
           const payload = (await res.json().catch(() => null)) as ApiErrorResponse | null;
           setForbiddenMessage(
-            payload?.error || "You do not have the required staff role to inspect this dossier.",
+            payload?.error || "You do not have the required staff role to view this application.",
           );
           setData(null);
           return;
@@ -158,7 +144,7 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
         if (!res.ok) {
           const payload = (await res.json().catch(() => null)) as ApiErrorResponse | null;
           if (!options?.silent) {
-            setError(payload?.error || "Failed to load application dossier.");
+            setError(payload?.error || "Failed to load application.");
           }
           return;
         }
@@ -170,7 +156,7 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
         );
       } catch {
         if (!options?.silent && mountedRef.current) {
-          setError("Network error while loading this application dossier.");
+          setError("Network error while loading this application.");
         }
       } finally {
         if (mountedRef.current) {
@@ -251,7 +237,7 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
         return;
       }
 
-      showToast("Application approved. Bot role sync queued.", "success");
+      showToast("Application approved. Role sync queued.", "success");
       notifyBadgeRefresh();
       await fetchDetail({ silent: true });
     } catch {
@@ -298,9 +284,7 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
 
       setModalVariant(null);
       showToast(
-        mode === "ck"
-          ? "Character Kill recorded. Bot sync queued."
-          : "Application rejected. Notification queued.",
+        mode === "ck" ? "Character Kill recorded." : "Application rejected.",
         "success",
       );
       notifyBadgeRefresh();
@@ -338,7 +322,7 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
 
       if (!res.ok) {
         const payload = (await res.json().catch(() => null)) as ApiErrorResponse | null;
-        const msg = payload?.error || "Could not promote member.";
+        const msg = payload?.error || "Could not update member role.";
         setActionError(msg);
         showToast(msg, "error");
         return;
@@ -346,10 +330,10 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
 
       setPromoteRoleId("");
       setPromoteReason("");
-      showToast("Rank change saved. Bot role swap queued.", "success");
+      showToast("Rank change queued.", "success");
       await fetchDetail({ silent: true });
     } catch {
-      const msg = "Network error while promoting member.";
+      const msg = "Network error while updating role.";
       setActionError(msg);
       showToast(msg, "error");
     } finally {
@@ -384,7 +368,7 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
         return;
       }
 
-      showToast("Interview thread creation queued.", "success");
+      showToast("Interview thread queued.", "success");
       await fetchDetail({ silent: true });
     } catch {
       const msg = "Network error while queuing interview thread.";
@@ -413,16 +397,16 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
 
       if (!res.ok) {
         const payload = (await res.json().catch(() => null)) as ApiErrorResponse | null;
-        const msg = payload?.error || "Could not retry this bot job.";
+        const msg = payload?.error || "Could not retry this job.";
         setRetryError(msg);
         showToast(msg, "error");
         return;
       }
 
-      showToast("Bot sync job re-queued.", "info");
+      showToast("Job re-queued.", "info");
       await fetchDetail({ silent: true });
     } catch {
-      const msg = "Network error while retrying bot job.";
+      const msg = "Network error while retrying job.";
       setRetryError(msg);
       showToast(msg, "error");
     } finally {
@@ -477,7 +461,7 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
             }
           : prev,
       );
-      showToast("Internal note added.", "success");
+      showToast("Note added.", "success");
     } catch {
       const msg = "Network error while saving note.";
       setNoteError(msg);
@@ -513,18 +497,18 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
 
   if (notFound) {
     return (
-      <section className="dossier-card mx-auto max-w-lg p-8 text-center sm:p-10">
-        <h1 className="text-xl font-semibold text-[#f3f4f6]">Application Not Found</h1>
-        <p className="mt-2 text-sm text-[#9aa3b2]">
-          This dossier does not exist or may have been removed.
+      <section className="mx-auto max-w-md border-t border-b border-[#2c2b28] py-12 text-center">
+        <h1 className="font-display text-2xl font-bold text-[#ece8df]">Application not found</h1>
+        <p className="mt-2 text-sm text-[#b4afa3]">
+          This application does not exist or may have been removed.
         </p>
         <div className="mt-6">
           <Link
             href="/staff"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-4 py-2 text-sm font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb] sm:min-h-0"
+            className="dossier-btn-primary inline-flex min-h-[44px] items-center gap-2 px-5 py-2 text-sm font-semibold sm:min-h-[38px]"
           >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Back to Queue</span>
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Back to Applications</span>
           </Link>
         </div>
       </section>
@@ -533,11 +517,11 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
 
   if (loading) {
     return (
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="dossier-card p-6 lg:col-span-2">
+      <div className="grid gap-8 lg:grid-cols-3">
+        <div className="lg:col-span-2">
           <SkeletonList rows={6} />
         </div>
-        <div className="dossier-card p-6">
+        <div>
           <SkeletonList rows={4} />
         </div>
       </div>
@@ -546,22 +530,22 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
 
   if (error || !data) {
     return (
-      <section className="dossier-card mx-auto max-w-lg p-8 text-center">
-        <h1 className="text-lg font-semibold text-[#f3f4f6]">Unable to Load Dossier</h1>
-        <p className="mt-2 text-sm text-[#9aa3b2]">{error || "Unexpected error."}</p>
+      <section className="mx-auto max-w-md border-t border-b border-[#2c2b28] py-12 text-center">
+        <h1 className="font-display text-2xl font-bold text-[#ece8df]">Could not load application</h1>
+        <p className="mt-2 text-sm text-[#b4afa3]">{error || "Unexpected error."}</p>
         <div className="mt-6 flex justify-center gap-3">
           <Link
             href="/staff"
-            className="inline-flex min-h-[44px] items-center rounded-lg border border-[#232732] bg-[#171a21] px-4 py-2 text-sm font-medium text-[#9aa3b2] hover:text-[#f3f4f6] sm:min-h-0"
+            className="inline-flex min-h-[44px] items-center rounded-[2px] border border-[#2c2b28] bg-[#181816] px-4 py-2 text-sm font-medium text-[#b4afa3] hover:text-[#ece8df] sm:min-h-[38px]"
           >
-            Back to Queue
+            Back
           </Link>
           <button
             type="button"
             onClick={() => void fetchDetail({ silent: false })}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-4 py-2 text-sm font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb] sm:min-h-0"
+            className="dossier-btn-primary inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 text-sm font-semibold sm:min-h-[38px]"
           >
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>Retry</span>
           </button>
         </div>
@@ -579,7 +563,6 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
     otherApplications,
   } = data;
 
-  const avatarInitial = (application.username?.[0] || "?").toUpperCase();
   const signatureMatches =
     Boolean(application.signature && application.character_name) &&
     normalizeForCompare(application.signature ?? "") ===
@@ -609,187 +592,145 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
   return (
     <div className="space-y-6">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2c2b28] pb-4">
         <Link
           href="/staff"
-          className="inline-flex min-h-[40px] items-center gap-2 text-sm font-medium text-[#9aa3b2] transition-colors hover:text-[#f3f4f6] sm:min-h-0"
+          className="inline-flex min-h-[40px] items-center gap-2 text-sm font-medium text-[#b4afa3] transition-colors hover:text-[#ece8df] sm:min-h-0"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Back to Review Queue</span>
+          <span>Applications</span>
         </Link>
 
         <button
           type="button"
           onClick={() => void fetchDetail({ silent: true })}
           disabled={refreshing}
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3 py-1.5 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50 sm:min-h-0"
+          className="inline-flex min-h-[40px] items-center gap-2 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-1.5 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[34px]"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
           <span>Refresh</span>
         </button>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-3">
-        {/* LEFT COLUMN (2/3) */}
-        <div className="space-y-6 lg:col-span-2">
-          {/* Dossier Header */}
-          <section className="dossier-card p-5 sm:p-7">
+      <div className="grid items-start gap-8 lg:grid-cols-3">
+        {/* LEFT COLUMN (2/3) — flat editorial sections */}
+        <div className="space-y-8 lg:col-span-2">
+          {/* Header */}
+          <section className="space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex min-w-0 items-start gap-4">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#232732] bg-[#171a21] font-mono text-lg font-semibold text-[#d99a2b]">
-                  {avatarInitial}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <StatusBadge status={application.status} />
+                  <span className="font-mono text-xs text-[#8f8a7f]">
+                    #{shortId(application.id)}
+                  </span>
                 </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <StatusBadge status={application.status} />
-                    <span className="font-mono text-xs text-[#858e9e]">
-                      #{shortId(application.id)}
-                    </span>
-                  </div>
-                  <h1 className="mt-2 truncate text-2xl font-semibold tracking-tight text-[#f3f4f6]">
-                    {application.character_name || "Unnamed Character"}
-                  </h1>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9aa3b2]">
-                    <span className="font-medium text-[#f3f4f6]">@{application.username}</span>
-                    {application.discord_username &&
-                    application.discord_username !== application.username ? (
-                      <span className="text-[#858e9e]">({application.discord_username})</span>
-                    ) : null}
-                    <span className="text-[#343b4a]">·</span>
-                    <CopyIdButton value={application.user_id} label="Discord User ID" />
-                  </div>
+                <h1 className="mt-2 truncate font-display text-3xl font-bold tracking-tight text-[#ece8df] sm:text-4xl">
+                  {application.character_name || "Unnamed Character"}
+                </h1>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#b4afa3]">
+                  <span className="font-medium text-[#ece8df]">@{application.username}</span>
+                  {application.discord_username &&
+                  application.discord_username !== application.username ? (
+                    <span className="text-[#8f8a7f]">({application.discord_username})</span>
+                  ) : null}
+                  <CopyIdButton value={application.user_id} label="Discord User ID" />
                 </div>
               </div>
 
-              <div className="flex gap-2.5 font-mono text-xs">
-                <div className="rounded-lg border border-[#232732] bg-[#171a21] px-3 py-2 text-center">
-                  <div className="text-[10px] uppercase tracking-wider text-[#858e9e]">IC</div>
-                  <div className="mt-0.5 text-sm font-semibold text-[#f3f4f6]">
+              <div className="flex gap-6 font-mono text-xs">
+                <div>
+                  <div className="text-[11px] text-[#8f8a7f]">IC Age</div>
+                  <div className="mt-0.5 text-lg font-medium text-[#ece8df]">
                     {application.character_age ?? "—"}
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#232732] bg-[#171a21] px-3 py-2 text-center">
-                  <div className="text-[10px] uppercase tracking-wider text-[#858e9e]">OOC</div>
-                  <div className="mt-0.5 text-sm font-semibold text-[#f3f4f6]">
+                <div>
+                  <div className="text-[11px] text-[#8f8a7f]">OOC Age</div>
+                  <div className="mt-0.5 text-lg font-medium text-[#ece8df]">
                     {application.ooc_age ?? "—"}
                   </div>
                 </div>
               </div>
             </div>
 
-            <dl className="mt-6 grid gap-3 border-t border-[#232732] pt-5 text-xs sm:grid-cols-3">
-              <div className="rounded-lg border border-[#232732] bg-[#171a21]/60 px-3.5 py-2.5">
-                <dt className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-                  Submitted
-                </dt>
-                <dd className="mt-1 font-mono text-[#f3f4f6]">
+            <dl className="grid gap-4 border-t border-b border-[#2c2b28] py-4 text-xs sm:grid-cols-3">
+              <div>
+                <dt className="text-[#8f8a7f]">Submitted</dt>
+                <dd className="mt-1 font-mono text-[#ece8df]">
                   <TimestampText iso={application.submitted_at || application.created_at} />
                 </dd>
               </div>
-              <div className="rounded-lg border border-[#232732] bg-[#171a21]/60 px-3.5 py-2.5">
-                <dt className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-                  Reviewed
-                </dt>
-                <dd className="mt-1 font-mono text-[#f3f4f6]">
+              <div>
+                <dt className="text-[#8f8a7f]">Reviewed</dt>
+                <dd className="mt-1 font-mono text-[#ece8df]">
                   <TimestampText iso={application.reviewed_at} />
                 </dd>
               </div>
-              <div className="rounded-lg border border-[#232732] bg-[#171a21]/60 px-3.5 py-2.5">
-                <dt className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
+              <div>
+                <dt className="text-[#8f8a7f]">
                   {application.ck_at ? "CK Recorded" : "Last Updated"}
                 </dt>
-                <dd className="mt-1 font-mono text-[#f3f4f6]">
+                <dd className="mt-1 font-mono text-[#ece8df]">
                   <TimestampText iso={application.ck_at || application.updated_at} />
                 </dd>
               </div>
             </dl>
           </section>
 
-          {/* RP Questionnaire Responses */}
-          <section className="dossier-card p-5 sm:p-7">
-            <div className="mb-5 border-b border-[#232732] pb-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#858e9e]">
-                Dossier Responses
-              </p>
-              <h2 className="mt-1 text-lg font-semibold text-[#f3f4f6]">
-                Roleplay Questionnaire
-              </h2>
-            </div>
-
-            <div className="space-y-4">
+          {/* Q&A */}
+          <section>
+            <h2 className="font-display text-2xl font-bold text-[#ece8df]">Answers</h2>
+            <dl className="mt-3 divide-y divide-[#2c2b28] border-t border-b border-[#2c2b28]">
               {qaEntries.map((entry) => (
-                <div
-                  key={entry.label}
-                  className="rounded-lg border border-[#232732] bg-[#171a21]/70 p-4"
-                >
-                  <h3 className="text-xs font-medium uppercase tracking-wider text-[#858e9e]">
-                    {entry.label}
-                  </h3>
-                  <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#f3f4f6]">
+                <div key={entry.label} className="py-4">
+                  <dt className="text-xs font-medium text-[#8f8a7f]">{entry.label}</dt>
+                  <dd className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#ece8df]">
                     {entry.value || "—"}
-                  </p>
+                  </dd>
                 </div>
               ))}
-            </div>
+            </dl>
           </section>
 
-          {/* CK Agreement Verification Card */}
-          <section className="dossier-card p-5 sm:p-7">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#232732] pb-4">
-              <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#858e9e]">
-                  Verification
-                </p>
-                <h2 className="mt-1 text-lg font-semibold text-[#f3f4f6]">
-                  CK Agreement Status
-                </h2>
-              </div>
-              {application.agreement_accepted ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#34a874]/30 bg-[#34a874]/10 px-3 py-1 text-xs font-medium text-[#59c191]">
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Accepted</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d94f56]/35 bg-[#d94f56]/10 px-3 py-1 text-xs font-medium text-[#e6787d]">
-                  <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Not Accepted</span>
-                </span>
-              )}
+          {/* CK Agreement */}
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-display text-2xl font-bold text-[#ece8df]">CK Agreement</h2>
+              <span
+                className={`text-xs font-medium uppercase tracking-wide ${
+                  application.agreement_accepted ? "text-[#a8b482]" : "text-[#d46a6a]"
+                }`}
+              >
+                {application.agreement_accepted ? "Accepted" : "Not Accepted"}
+              </span>
             </div>
 
-            <dl className="mt-5 grid gap-3 text-xs sm:grid-cols-3">
-              <div className="rounded-lg border border-[#232732] bg-[#171a21]/70 px-3.5 py-3">
-                <dt className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-                  Version
-                </dt>
-                <dd className="mt-1 font-mono text-sm text-[#f3f4f6]">
+            <dl className="grid gap-4 border-t border-b border-[#2c2b28] py-4 text-xs sm:grid-cols-3">
+              <div>
+                <dt className="text-[#8f8a7f]">Version</dt>
+                <dd className="mt-1 font-mono text-sm text-[#ece8df]">
                   {formatAgreementVersion(application.agreement_version)}
                 </dd>
               </div>
-              <div className="rounded-lg border border-[#232732] bg-[#171a21]/70 px-3.5 py-3">
-                <dt className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-                  Accepted Timestamp
-                </dt>
-                <dd className="mt-1 font-mono text-[#f3f4f6]">
+              <div>
+                <dt className="text-[#8f8a7f]">Accepted</dt>
+                <dd className="mt-1 font-mono text-[#ece8df]">
                   <TimestampText iso={application.agreement_timestamp} />
                 </dd>
               </div>
-              <div className="rounded-lg border border-[#232732] bg-[#171a21]/70 px-3.5 py-3">
-                <dt className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-                  Signature
-                </dt>
-                <dd className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[#f3f4f6]">
+              <div>
+                <dt className="text-[#8f8a7f]">Signature</dt>
+                <dd className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[#ece8df]">
                   <span className="truncate">{application.signature || "—"}</span>
                   {application.signature ? (
                     signatureMatches ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#34a874]/35 bg-[#34a874]/10 px-1.5 py-0.5 text-[10px] text-[#59c191]">
-                        <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>Match</span>
+                      <span className="font-sans text-[11px] font-medium text-[#a8b482]">
+                        Match
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#d99a2b]/45 bg-[#d99a2b]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#ecc16b]">
-                        <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>Mismatch</span>
+                      <span className="rounded-[2px] border border-[#c4a35a]/60 px-1.5 py-0.5 font-sans text-[11px] font-medium text-[#d1b470]">
+                        Mismatch
                       </span>
                     )
                   ) : null}
@@ -798,25 +739,25 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
             </dl>
 
             {agreementAcceptances.length > 0 ? (
-              <div className="mt-4 border-t border-[#232732] pt-4">
-                <p className="mb-2 font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-                  Agreement Log ({agreementAcceptances.length})
+              <div>
+                <p className="mb-2 text-xs font-medium text-[#8f8a7f]">
+                  Agreement log ({agreementAcceptances.length})
                 </p>
-                <ul className="space-y-1.5 text-xs">
+                <ul className="divide-y divide-[#2c2b28]/70 border-t border-b border-[#2c2b28] text-xs">
                   {agreementAcceptances.map((entry) => (
                     <li
                       key={entry.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#232732] bg-[#171a21]/40 px-3 py-2"
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5"
                     >
-                      <span className="font-mono text-[#9aa3b2]">
+                      <span className="font-mono text-[#b4afa3]">
                         {formatAgreementVersion(entry.agreement_version)} ·{" "}
-                        <span className={entry.accepted ? "text-[#59c191]" : "text-[#e6787d]"}>
+                        <span className={entry.accepted ? "text-[#a8b482]" : "text-[#d46a6a]"}>
                           {entry.accepted ? "Accepted" : "Declined"}
                         </span>
                       </span>
                       <TimestampText
                         iso={entry.accepted_at}
-                        className="font-mono text-[11px] text-[#858e9e]"
+                        className="font-mono text-[11px] text-[#8f8a7f]"
                       />
                     </li>
                   ))}
@@ -825,38 +766,37 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
             ) : null}
           </section>
 
-          {/* Other Applications by Applicant */}
+          {/* Other Applications */}
           {otherApplications.length > 0 ? (
-            <section className="dossier-card p-5 sm:p-7">
-              <div className="mb-4 flex items-center gap-2 border-b border-[#232732] pb-3.5">
-                <History className="h-4 w-4 text-[#858e9e]" aria-hidden="true" />
-                <h2 className="text-base font-semibold text-[#f3f4f6]">
-                  Other Applications by @{application.username}
+            <section>
+              <div className="flex items-baseline gap-2.5">
+                <h2 className="font-display text-2xl font-bold text-[#ece8df]">
+                  Other Applications
                 </h2>
-                <span className="rounded-full border border-[#232732] bg-[#171a21] px-2 py-0.5 font-mono text-[11px] text-[#9aa3b2]">
-                  {otherApplications.length}
+                <span className="font-mono text-xs text-[#8f8a7f]">
+                  @{application.username} · {otherApplications.length}
                 </span>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="mt-3 divide-y divide-[#2c2b28] border-t border-b border-[#2c2b28]">
                 {otherApplications.map((other) => (
                   <Link
                     key={other.id}
                     href={`/staff/applications/${other.id}`}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#232732] bg-[#171a21]/60 px-4 py-3 transition-colors hover:border-[#343b4a] hover:bg-[#1a1e27]"
+                    className="flex flex-wrap items-center justify-between gap-3 py-3 transition-colors hover:bg-[#1e1e1b] sm:px-2"
                   >
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-sm font-medium text-[#f3f4f6]">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span className="truncate text-sm font-medium text-[#ece8df]">
                           {other.character_name || "Unnamed"}
                         </span>
                         <StatusBadge status={other.status} />
-                        <span className="font-mono text-[11px] text-[#858e9e]">
+                        <span className="font-mono text-[11px] text-[#8f8a7f]">
                           #{shortId(other.id)}
                         </span>
                       </div>
                       {other.ck_reason || other.rejection_reason ? (
-                        <p className="mt-1 line-clamp-1 text-xs text-[#9aa3b2]">
+                        <p className="mt-1 line-clamp-1 text-xs text-[#b4afa3]">
                           {other.ck_reason || other.rejection_reason}
                         </p>
                       ) : null}
@@ -864,7 +804,7 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
                     <TimestampText
                       iso={other.submitted_at || other.created_at}
                       mode="datetime"
-                      className="shrink-0 font-mono text-[11px] text-[#858e9e]"
+                      className="shrink-0 font-mono text-[11px] text-[#8f8a7f]"
                     />
                   </Link>
                 ))}
@@ -873,50 +813,39 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
           ) : null}
         </div>
 
-        {/* RIGHT STICKY COLUMN (1/3) */}
-        <aside className="space-y-5 lg:sticky lg:top-24">
-          {/* Decision Panel */}
-          <section className="dossier-card p-5">
-            <div className="border-b border-[#232732] pb-3.5">
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#858e9e]">
-                Decision Console
-              </p>
-              <h2 className="mt-1 text-base font-semibold text-[#f3f4f6]">Review Actions</h2>
-            </div>
+        {/* RIGHT STICKY COLUMN (1/3) — separated by single left hairline rule */}
+        <aside className="space-y-8 border-t border-[#2c2b28] pt-8 lg:sticky lg:top-24 lg:border-t-0 lg:border-l lg:border-[#2c2b28] lg:pl-8 lg:pt-0">
+          {/* Actions */}
+          <section className="space-y-4">
+            <h2 className="font-display text-xl font-bold text-[#ece8df]">Actions</h2>
 
-            {actionError ? (
-              <div className="mt-4">
-                <InlineAlert variant="error">{actionError}</InlineAlert>
-              </div>
-            ) : null}
+            {actionError ? <InlineAlert variant="error">{actionError}</InlineAlert> : null}
 
             {application.status === "PENDING" ? (
-              <div className="mt-4 space-y-4">
+              <div className="space-y-4">
                 <div>
                   <div className="mb-1.5 flex items-center justify-between">
                     <label
                       htmlFor="approve-role-select"
-                      className="text-xs font-medium text-[#9aa3b2]"
+                      className="text-xs font-medium text-[#b4afa3]"
                     >
-                      Assign Approved Role
+                      Role to grant
                     </label>
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-                      Allowlisted
-                    </span>
+                    <span className="text-[11px] text-[#8f8a7f]">Allowlisted</span>
                   </div>
 
                   {allowlistedRoles.length === 0 ? (
                     <InlineAlert variant="warning">
-                      No allowlisted roles are available. Configure{" "}
-                      <code className="font-mono">APPROVED_ROLE_IDS</code> and sync{" "}
-                      <code className="font-mono">guild_roles_cache</code> before approving.
+                      No allowlisted roles available. Set{" "}
+                      <code className="dossier-code-chip">APPROVED_ROLE_IDS</code> and sync roles
+                      before approving.
                     </InlineAlert>
                   ) : (
                     <select
                       id="approve-role-select"
                       value={selectedRoleId}
                       onChange={(e) => setSelectedRoleId(e.target.value)}
-                      className="dossier-input min-h-[44px] text-base sm:min-h-0 sm:text-xs"
+                      className="dossier-input min-h-[44px] sm:min-h-0"
                     >
                       <option value="">Select role to grant…</option>
                       {allowlistedRoles.map((role) => (
@@ -930,11 +859,11 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
 
                 {!application.agreement_accepted ? (
                   <InlineAlert variant="error">
-                    Cannot approve until the applicant has accepted the CK Agreement.
+                    Cannot approve until the CK Agreement is accepted.
                   </InlineAlert>
                 ) : null}
 
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={handleApprove}
@@ -944,13 +873,11 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
                       allowlistedRoles.length === 0 ||
                       actionBusy !== null
                     }
-                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-3 py-2 text-xs font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5e7eb] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[38px]"
+                    className="dossier-btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[38px]"
                   >
                     {actionBusy === "approve" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : null}
                     <span>Approve</span>
                   </button>
 
@@ -961,10 +888,9 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
                       setModalVariant("reject");
                     }}
                     disabled={actionBusy !== null}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-[#b43b40] bg-[#b43b40] px-3 py-2 text-xs font-semibold text-[#f3f4f6] transition-colors hover:bg-[#c5444a] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[38px]"
+                    className="dossier-btn-danger inline-flex min-h-[44px] items-center justify-center px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[38px]"
                   >
-                    <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Reject</span>
+                    Reject
                   </button>
                 </div>
 
@@ -977,22 +903,21 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
                 />
               </div>
             ) : application.status === "APPROVED" ? (
-              <div className="mt-4 space-y-4">
-                <div className="rounded-lg border border-[#34a874]/30 bg-[#34a874]/10 p-3.5">
-                  <div className="font-mono text-[10px] uppercase tracking-wider text-[#59c191]">
-                    Assigned Role
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-2 text-sm font-medium text-[#f3f4f6]">
+              <div className="space-y-5">
+                <div className="border-l-2 border-[#8d9968] pl-3">
+                  <div className="text-[11px] text-[#8f8a7f]">Assigned role</div>
+                  <div className="mt-1 flex items-center gap-2 text-sm font-medium text-[#ece8df]">
                     {assignedRole ? (
                       <>
                         <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          className="h-2 w-2 shrink-0 rounded-[1px]"
                           style={{ backgroundColor: roleColorToHex(assignedRole.color) }}
+                          aria-hidden="true"
                         />
                         <span>{assignedRole.name}</span>
                       </>
                     ) : (
-                      <span className="font-mono text-xs text-[#9aa3b2]">
+                      <span className="font-mono text-xs text-[#b4afa3]">
                         {application.assigned_role_id
                           ? `Role ${application.assigned_role_id}`
                           : "Unrecorded"}
@@ -1001,18 +926,17 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
                   </div>
                 </div>
 
-                {/* Promote / Change Role */}
-                <div className="space-y-2.5 rounded-lg border border-[#232732] bg-[#171a21] p-3.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#e7b455]">
-                      Promote / Change Role
-                    </span>
-                    <span className="font-mono text-[10px] text-[#858e9e]">Swaps rank</span>
+                {/* Change Role */}
+                <div className="space-y-2.5 border-t border-[#2c2b28] pt-4">
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-xs font-medium text-[#ece8df]">Change role</span>
+                    <span className="text-[11px] text-[#8f8a7f]">Swaps rank</span>
                   </div>
 
                   {allowlistedRoles.length === 0 ? (
-                    <p className="text-xs text-[#ecc16b]">
-                      Sync <span className="font-mono">APPROVED_ROLE_IDS</span> to enable role changes.
+                    <p className="text-xs text-[#d1b470]">
+                      Sync <code className="dossier-code-chip">APPROVED_ROLE_IDS</code> to enable
+                      role changes.
                     </p>
                   ) : (
                     <>
@@ -1020,7 +944,7 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
                         aria-label="New rank role"
                         value={promoteRoleId}
                         onChange={(e) => setPromoteRoleId(e.target.value)}
-                        className="dossier-input min-h-[44px] py-2 text-base sm:min-h-0 sm:text-xs"
+                        className="dossier-input min-h-[44px] sm:min-h-0"
                       >
                         <option value="">Select new role…</option>
                         {allowlistedRoles.map((role) => {
@@ -1044,22 +968,20 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
                         value={promoteReason}
                         onChange={(e) => setPromoteReason(e.target.value)}
                         maxLength={500}
-                        placeholder="Optional note / promotion reason…"
-                        className="dossier-input min-h-[44px] py-2 text-base sm:min-h-0 sm:text-xs"
+                        placeholder="Optional note…"
+                        className="dossier-input min-h-[44px] sm:min-h-0"
                       />
 
                       <button
                         type="button"
                         onClick={handlePromote}
                         disabled={!promoteRoleId || actionBusy !== null}
-                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-3 py-2 text-xs font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5e7eb] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[38px]"
+                        className="dossier-btn-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2 px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[38px]"
                       >
                         {actionBusy === "promote" ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        <span>Promote / Update Role</span>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        ) : null}
+                        <span>Update Role</span>
                       </button>
                     </>
                   )}
@@ -1072,10 +994,9 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
                     setModalVariant("ck");
                   }}
                   disabled={actionBusy !== null}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#b43b40] bg-[#b43b40] px-4 py-2.5 text-xs font-semibold text-[#f3f4f6] transition-colors hover:bg-[#c5444a] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[38px]"
+                  className="dossier-btn-danger inline-flex min-h-[44px] w-full items-center justify-center px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[38px]"
                 >
-                  <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-                  <span>CK Member</span>
+                  CK Member
                 </button>
 
                 <InterviewActionBlock
@@ -1087,76 +1008,53 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
                 />
               </div>
             ) : (
-              <div className="mt-4 space-y-3">
-                <div className="rounded-lg border border-[#232732] bg-[#171a21] p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
-                      Decision Finalized
-                    </span>
-                    <StatusBadge status={application.status} />
-                  </div>
-                  {terminalReason ? (
-                    <p className="mt-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-[#9aa3b2]">
-                      <span className="font-medium text-[#f3f4f6]">
-                        {application.ck_reason ? "CK Reason: " : "Reason: "}
-                      </span>
-                      {terminalReason}
-                    </p>
-                  ) : null}
-                  <div className="mt-3 border-t border-[#232732] pt-2.5 font-mono text-[11px] text-[#858e9e]">
-                    <TimestampText
-                      iso={application.ck_at || application.reviewed_at || application.updated_at}
-                    />
-                  </div>
+              <div className="space-y-2 border-l-2 border-[#2c2b28] pl-3">
+                <div className="flex items-center gap-2.5">
+                  <StatusBadge status={application.status} />
+                  <TimestampText
+                    iso={application.ck_at || application.reviewed_at || application.updated_at}
+                    className="font-mono text-[11px] text-[#8f8a7f]"
+                  />
                 </div>
+                {terminalReason ? (
+                  <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[#b4afa3]">
+                    <span className="font-medium text-[#ece8df]">
+                      {application.ck_reason ? "CK reason: " : "Reason: "}
+                    </span>
+                    {terminalReason}
+                  </p>
+                ) : null}
               </div>
             )}
           </section>
 
-          {/* Bot Sync Queue Panel */}
-          <section className="dossier-card p-5">
-            <div className="flex items-center justify-between gap-2 border-b border-[#232732] pb-3.5">
-              <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#858e9e]">
-                  Discord Worker
-                </p>
-                <h2 className="mt-1 text-base font-semibold text-[#f3f4f6]">Bot Sync Queue</h2>
-              </div>
+          {/* Discord Sync */}
+          <section className="space-y-3 border-t border-[#2c2b28] pt-6">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="font-display text-xl font-bold text-[#ece8df]">Discord Sync</h2>
               {hasActiveJobs ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d99a2b]/30 bg-[#d99a2b]/10 px-2 py-0.5 font-mono text-[10px] text-[#e7b455]">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#d99a2b]" />
-                  <span>Auto 4s</span>
-                </span>
+                <span className="font-mono text-[11px] text-[#d1b470]">Polling 4s</span>
               ) : null}
             </div>
 
-            {retryError ? (
-              <div className="mt-3">
-                <InlineAlert variant="error">{retryError}</InlineAlert>
-              </div>
-            ) : null}
+            {retryError ? <InlineAlert variant="error">{retryError}</InlineAlert> : null}
 
             {sortedJobs.length === 0 ? (
-              <p className="mt-4 text-xs text-[#858e9e]">
-                No bot sync jobs recorded for this application yet.
-              </p>
+              <p className="text-xs text-[#8f8a7f]">No sync jobs recorded yet.</p>
             ) : (
-              <ul className="mt-4 space-y-2.5">
+              <ul className="divide-y divide-[#2c2b28] border-t border-b border-[#2c2b28]">
                 {sortedJobs.map((job) => (
-                  <li
-                    key={job.id}
-                    className="rounded-lg border border-[#232732] bg-[#171a21]/70 p-3"
-                  >
+                  <li key={job.id} className="space-y-1.5 py-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[#f3f4f6]">
+                      <span className="text-xs font-medium text-[#ece8df]">
                         {formatJobTypeLabel(job.job_type)}
                       </span>
                       <BotSyncBadge status={job.status} hasError={Boolean(job.last_error)} />
                     </div>
 
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[#858e9e]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#8f8a7f]">
                       <span>
-                        Attempts {job.attempts}/{job.max_attempts}
+                        {job.attempts}/{job.max_attempts} attempts
                       </span>
                       <TimestampText
                         iso={job.completed_at || job.updated_at || job.created_at}
@@ -1165,23 +1063,22 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
                     </div>
 
                     {job.discord_thread_id ? (
-                      <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[10px] text-[#9aa3b2]">
-                        <span>Thread:</span>
+                      <div className="flex items-center gap-1.5 font-mono text-[11px] text-[#b4afa3]">
+                        <span>Thread</span>
                         <CopyIdButton value={job.discord_thread_id} label="Interview Thread ID" />
                       </div>
                     ) : null}
 
                     {job.last_error ? (
-                      <div
-                        className={`mt-2.5 flex items-start gap-2 rounded-md border px-2.5 py-2 text-[11px] leading-relaxed ${
+                      <p
+                        className={`border-l-2 py-0.5 pl-2.5 text-[11px] leading-relaxed break-words ${
                           job.status === "FAILED"
-                            ? "border-[#d94f56]/35 bg-[#d94f56]/10 text-[#e69ca0]"
-                            : "border-[#d99a2b]/30 bg-[#d99a2b]/10 text-[#ecc97e]"
+                            ? "border-[#9e3535] text-[#d46a6a]"
+                            : "border-[#c4a35a] text-[#d1b470]"
                         }`}
                       >
-                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        <span className="break-words">{job.last_error}</span>
-                      </div>
+                        {job.last_error}
+                      </p>
                     ) : null}
 
                     {job.status === "FAILED" ? (
@@ -1189,14 +1086,14 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
                         type="button"
                         onClick={() => void handleRetryJob(job.id)}
                         disabled={retryingJobId !== null}
-                        className="mt-2.5 inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#343b4a] bg-[#111318] px-2.5 py-1 text-[11px] font-medium text-[#f3f4f6] transition-colors hover:bg-[#1e222b] disabled:opacity-50 sm:min-h-0"
+                        className="mt-1 inline-flex min-h-[38px] items-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-2.5 py-1 text-[11px] font-medium text-[#ece8df] hover:border-[#45433e] disabled:opacity-50 sm:min-h-0"
                       >
                         {retryingJobId === job.id ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                         ) : (
                           <RotateCcw className="h-3 w-3" aria-hidden="true" />
                         )}
-                        <span>Retry Job</span>
+                        <span>Retry</span>
                       </button>
                     ) : null}
                   </li>
@@ -1205,60 +1102,50 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
             )}
           </section>
 
-          {/* Private Staff Notes Panel */}
-          <section className="dossier-card p-5">
-            <div className="border-b border-[#232732] pb-3.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#e7b455]">
-                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Private — never visible to applicants</span>
-              </div>
-              <h2 className="mt-1.5 text-base font-semibold text-[#f3f4f6]">Staff Notes</h2>
-              <p className="mt-0.5 text-[11px] text-[#858e9e]">
-                Notes are permanent and cannot be edited or deleted once posted.
+          {/* Notes */}
+          <section className="space-y-3 border-t border-[#2c2b28] pt-6">
+            <div>
+              <h2 className="font-display text-xl font-bold text-[#ece8df]">Notes</h2>
+              <p className="mt-0.5 text-[11px] text-[#8f8a7f]">
+                Staff only. Permanent — cannot be edited or deleted once posted.
               </p>
             </div>
 
             {sortedNotes.length > 0 ? (
-              <ul className="mt-4 space-y-2.5">
+              <ul className="divide-y divide-[#2c2b28] border-t border-b border-[#2c2b28]">
                 {sortedNotes.map((note) => (
-                  <li
-                    key={note.id}
-                    className="rounded-lg border border-[#232732] bg-[#171a21]/70 p-3"
-                  >
+                  <li key={note.id} className="py-3">
                     <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="font-medium text-[#f3f4f6]">@{note.author_username}</span>
+                      <span className="font-medium text-[#ece8df]">@{note.author_username}</span>
                       <TimestampText
                         iso={note.created_at}
                         mode="relative"
-                        className="font-mono text-[10px] text-[#858e9e]"
+                        className="font-mono text-[#8f8a7f]"
                       />
                     </div>
-                    <p className="mt-1.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-[#c6ccd6]">
+                    <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-[#b4afa3]">
                       {note.body}
                     </p>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-4 text-xs text-[#858e9e]">No internal notes yet.</p>
+              <p className="text-xs text-[#8f8a7f]">No notes yet.</p>
             )}
 
-            <form onSubmit={handleAddNote} className="mt-4 space-y-2.5 border-t border-[#232732] pt-4">
+            <form onSubmit={handleAddNote} className="space-y-2.5 pt-2">
               <div className="flex items-center justify-between">
-                <label
-                  htmlFor="staff-note-input"
-                  className="text-[11px] font-medium uppercase tracking-wider text-[#858e9e]"
-                >
-                  Add Internal Note
+                <label htmlFor="staff-note-input" className="text-xs font-medium text-[#b4afa3]">
+                  Add note
                 </label>
                 <span
-                  className={`font-mono text-[10px] ${
+                  className={`font-mono text-[11px] tabular-nums ${
                     noteCleanedLen > APPLICATION_FIELD_LIMITS.noteBody.max
-                      ? "text-[#e6787d]"
-                      : "text-[#858e9e]"
+                      ? "text-[#d46a6a]"
+                      : "text-[#8f8a7f]"
                   }`}
                 >
-                  {noteCleanedLen} / {APPLICATION_FIELD_LIMITS.noteBody.max}
+                  {noteCleanedLen}/{APPLICATION_FIELD_LIMITS.noteBody.max}
                 </span>
               </div>
               <textarea
@@ -1276,10 +1163,10 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
                   }
                 }}
                 disabled={noteSubmitting}
-                placeholder="Background checks, impressions, or handoff notes… (Ctrl+Enter to submit)"
-                className={`dossier-input resize-y text-base sm:text-xs ${noteError ? "dossier-input-error" : ""}`}
+                placeholder="Write background checks or handoff notes… (Ctrl+Enter)"
+                className={`dossier-input resize-y ${noteError ? "border-[#d46a6a]" : ""}`}
               />
-              {noteError ? <p className="text-xs text-[#e6787d]">{noteError}</p> : null}
+              {noteError ? <p className="text-xs text-[#d46a6a]">{noteError}</p> : null}
               <button
                 type="submit"
                 disabled={
@@ -1287,50 +1174,43 @@ export function StaffDetailClient({ applicationId, initialUser }: StaffDetailCli
                   noteCleanedLen < APPLICATION_FIELD_LIMITS.noteBody.min ||
                   noteCleanedLen > APPLICATION_FIELD_LIMITS.noteBody.max
                 }
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-3 py-2 text-xs font-semibold text-[#0a0b0e] transition-colors hover:bg-[#e5e7eb] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[36px]"
+                className="dossier-btn-primary inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[36px]"
               >
-                {noteSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                {noteSubmitting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : null}
                 <span>Add Note</span>
               </button>
             </form>
           </section>
 
-          {/* Audit Timeline */}
-          <section className="dossier-card p-5">
-            <div className="border-b border-[#232732] pb-3.5">
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#858e9e]">
-                Immutable Ledger
-              </p>
-              <h2 className="mt-1 text-base font-semibold text-[#f3f4f6]">Audit Timeline</h2>
-            </div>
+          {/* History */}
+          <section className="space-y-3 border-t border-[#2c2b28] pt-6">
+            <h2 className="font-display text-xl font-bold text-[#ece8df]">History</h2>
 
             {sortedActions.length === 0 ? (
-              <p className="mt-4 text-xs text-[#858e9e]">No audit events recorded yet.</p>
+              <p className="text-xs text-[#8f8a7f]">No events recorded yet.</p>
             ) : (
-              <ol className="mt-4 space-y-4 border-l border-[#232732] pl-4">
+              <ol className="divide-y divide-[#2c2b28] border-t border-b border-[#2c2b28]">
                 {sortedActions.map((action) => {
                   const roleMeta = extractRoleMetadata(action);
                   return (
-                    <li key={action.id} className="relative">
-                      <span
-                        className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full border border-[#0a0b0e] bg-[#858e9e]"
-                        aria-hidden="true"
-                      />
-                      <div className="text-xs font-medium text-[#f3f4f6]">
+                    <li key={action.id} className="space-y-1 py-3">
+                      <div className="text-xs font-medium text-[#ece8df]">
                         {formatStaffActionLabel(action.action)}
                       </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-[#858e9e]">
-                        <span>{action.staff_username ? `@${action.staff_username}` : action.staff_id}</span>
+                      <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-[#8f8a7f]">
+                        <span>
+                          {action.staff_username ? `@${action.staff_username}` : action.staff_id}
+                        </span>
                         <span>·</span>
                         <TimestampText iso={action.created_at} mode="relative" className="font-mono" />
                       </div>
                       {roleMeta ? (
-                        <div className="mt-1.5 inline-block rounded border border-[#232732] bg-[#171a21] px-2 py-0.5 font-mono text-[10px] text-[#9aa3b2]">
-                          Role: {roleMeta}
-                        </div>
+                        <div className="font-mono text-[11px] text-[#b4afa3]">Role: {roleMeta}</div>
                       ) : null}
                       {action.reason ? (
-                        <p className="mt-1.5 whitespace-pre-wrap break-words rounded border border-[#232732] bg-[#171a21]/60 px-2.5 py-1.5 text-[11px] leading-relaxed text-[#9aa3b2]">
+                        <p className="whitespace-pre-wrap break-words text-[11px] leading-relaxed text-[#b4afa3]">
                           {action.reason}
                         </p>
                       ) : null}
@@ -1377,11 +1257,8 @@ function InterviewActionBlock({
 }) {
   if (interviewThreadId) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#34a874]/30 bg-[#34a874]/10 px-3 py-2.5 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-medium text-[#7fd1aa]">
-          <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Interview Thread Active</span>
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[#8d9968] py-1 pl-3 text-xs">
+        <span className="font-medium text-[#a8b482]">Interview thread open</span>
         <CopyIdButton value={interviewThreadId} label="Interview Thread ID" />
       </div>
     );
@@ -1389,11 +1266,8 @@ function InterviewActionBlock({
 
   if (activeInterviewJob) {
     return (
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-[#d99a2b]/30 bg-[#d99a2b]/10 px-3 py-2.5 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-medium text-[#e7b455]">
-          <Clock className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
-          <span>Interview Thread Queued</span>
-        </span>
+      <div className="flex items-center justify-between gap-2 border-l-2 border-[#c4a35a] py-1 pl-3 text-xs">
+        <span className="font-medium text-[#d1b470]">Interview thread queued</span>
         <BotSyncBadge status={activeInterviewJob.status} />
       </div>
     );
@@ -1404,13 +1278,11 @@ function InterviewActionBlock({
       type="button"
       onClick={onOpen}
       disabled={disabled}
-      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#232732] bg-[#171a21] px-4 py-2 text-xs font-medium text-[#f3f4f6] transition-colors hover:border-[#343b4a] hover:bg-[#1e232e] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[38px]"
+      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-4 py-2 text-xs font-medium text-[#ece8df] transition-colors hover:border-[#45433e] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[38px]"
     >
       {busy ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      ) : (
-        <MessageSquare className="h-3.5 w-3.5 text-[#9aa3b2]" aria-hidden="true" />
-      )}
+        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+      ) : null}
       <span>Open Interview Thread</span>
     </button>
   );

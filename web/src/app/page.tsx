@@ -1,14 +1,5 @@
 import Link from "next/link";
-import {
-  AlertCircle,
-  ArrowRight,
-  CheckCircle2,
-  FileSignature,
-  Lock,
-  Megaphone,
-  Pin,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { DiscordMark } from "@/components/DiscordMark";
 import { Navbar } from "@/components/Navbar";
 import { TimestampText } from "@/components/TimestampText";
@@ -50,33 +41,27 @@ const OAUTH_ERROR_MESSAGES: Record<string, { title: string; detail: string }> = 
 
 const PROCESS_STEPS = [
   {
-    index: "01",
-    title: "Sign In",
+    title: "Sign in with Discord",
     description:
-      "Authenticate securely with Discord OAuth2 so we can verify your server membership without passwords.",
-    icon: DiscordMark,
+      "Confirm your server membership through Discord OAuth2. No separate passwords.",
   },
   {
-    index: "02",
-    title: "Complete Dossier",
+    title: "Complete the application",
     description:
-      "Fill out the single-page character dossier, auto-saved as you type, and sign the 6-clause CK Agreement.",
-    icon: FileSignature,
+      "Fill in the single-page character form (auto-saved as you type) and sign the CK Agreement.",
   },
   {
-    index: "03",
-    title: "Track & Receive Role",
+    title: "Track review status",
     description:
-      "Monitor live review progress from pending to decision. Approved members are synced automatically by our bot.",
-    icon: CheckCircle2,
+      "Follow pending decisions live. Approved members receive their faction role via the bot.",
   },
 ] as const;
 
-const ANNOUNCEMENT_KIND_META: Record<AnnouncementKind, { label: string; className: string }> = {
-  NOTICE: { label: "Notice", className: "border-[#343b4a] bg-[#171a21] text-[#c9d1df]" },
-  PROMOTION: { label: "Promotion", className: "border-[#34a874]/35 bg-[#34a874]/10 text-[#7fd1aa]" },
-  RULE_UPDATE: { label: "Rule Update", className: "border-[#d99a2b]/35 bg-[#d99a2b]/10 text-[#e7b455]" },
-  OPS: { label: "Operations", className: "border-[#b43b40]/50 bg-[#b43b40]/15 text-[#f0a5a8]" },
+const ANNOUNCEMENT_KIND_LABEL: Record<AnnouncementKind, { label: string; className: string }> = {
+  NOTICE: { label: "Notice", className: "text-[#b4afa3]" },
+  PROMOTION: { label: "Promotion", className: "text-[#a8b482]" },
+  RULE_UPDATE: { label: "Rule Update", className: "text-[#d1b470]" },
+  OPS: { label: "Operations", className: "text-[#d46a6a]" },
 };
 
 async function fetchLatestAnnouncements(): Promise<AnnouncementPublicRow[]> {
@@ -136,32 +121,21 @@ export default async function LandingPage({
     <>
       <Navbar factionName={factionName} user={user} />
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-10 sm:px-6 sm:py-16">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
         {errorInfo ? (
           <div
             role="alert"
-            className="mb-6 flex items-start gap-3 rounded-xl border border-[#b43b40]/50 bg-[#b43b40]/12 px-4 py-3.5 text-sm"
+            className="mb-8 border-l-2 border-[#9e3535] bg-[#181816] px-4 py-3 text-sm"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#e6787d]" aria-hidden="true" />
-            <div className="min-w-0">
-              <p className="font-medium text-[#f3f4f6]">{errorInfo.title}</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-[#f3c4c6]">{errorInfo.detail}</p>
-            </div>
+            <p className="font-medium text-[#ece8df]">{errorInfo.title}</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-[#d46a6a]">{errorInfo.detail}</p>
           </div>
         ) : null}
 
-        <section className="relative overflow-hidden rounded-2xl border border-[#232732] bg-[#111318]/92">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#d99a2b]/[0.06] blur-3xl"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-gradient-to-r from-transparent via-[#343b4a] to-transparent"
-          />
-
+        {/* Editorial Masthead */}
+        <section>
           {hasBanner ? (
-            <div className="relative aspect-[16/7] max-h-72 w-full overflow-hidden border-b border-[#232732] bg-[#0a0b0e] sm:aspect-[21/7]">
+            <div className="mb-8 aspect-[16/7] max-h-72 w-full overflow-hidden rounded-[2px] border border-[#2c2b28] bg-[#181816] sm:aspect-[21/7]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={settings.banner_url!}
@@ -169,249 +143,173 @@ export default async function LandingPage({
                 decoding="async"
                 className="h-full w-full object-cover"
               />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111318] via-[#111318]/20 to-transparent"
-              />
             </div>
           ) : null}
 
-          <div className="relative grid gap-8 p-6 sm:p-10 lg:grid-cols-12 lg:items-center lg:gap-10">
-            <div className="lg:col-span-8">
-              <div className="mb-5 flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-2 rounded-full border border-[#232732] bg-[#171a21] px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#9aa3b2]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#d99a2b]" aria-hidden="true" />
-                  <span>Faction Recruitment Dossier</span>
-                </div>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider ${
-                    recruitmentOpen
-                      ? "border-[#34a874]/40 bg-[#34a874]/10 text-[#7fd1aa]"
-                      : "border-[#b43b40]/50 bg-[#b43b40]/15 text-[#f0a5a8]"
-                  }`}
+          <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#2c2b28] pb-4">
+            <h1 className="font-display text-4xl font-bold uppercase tracking-tight text-[#ece8df] sm:text-6xl">
+              {factionName}
+            </h1>
+            <span
+              className={`text-xs font-medium uppercase tracking-wide ${
+                recruitmentOpen ? "text-[#a8b482]" : "text-[#d46a6a]"
+              }`}
+            >
+              {recruitmentOpen ? "Recruitment Open" : "Recruitment Closed"}
+            </span>
+          </div>
+
+          <p className="mt-5 max-w-2xl text-sm leading-relaxed text-[#b4afa3] sm:text-base">
+            {settings.tagline ||
+              "Submit your character application, sign in with Discord to verify server membership, and track staff review status in one place."}
+          </p>
+
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-5">
+            {user ? (
+              user.hasFactionRole ? (
+                <Link
+                  href="/roles"
+                  className="dossier-btn-primary min-h-[44px] px-5 text-sm"
                 >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      recruitmentOpen ? "bg-[#34a874]" : "bg-[#d94f56]"
-                    }`}
-                    aria-hidden="true"
-                  />
-                  {recruitmentOpen ? "Recruitment Open" : "Recruitment Closed"}
-                </span>
-              </div>
+                  <span>Role Requests</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              ) : recruitmentOpen ? (
+                <Link
+                  href="/apply"
+                  className="dossier-btn-primary min-h-[44px] px-5 text-sm"
+                >
+                  <span>Open Application</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              ) : (
+                <Link
+                  href="/apply"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-[#9e3535] px-5 text-sm font-semibold text-[#d46a6a] transition-colors hover:bg-[#181816]"
+                >
+                  Recruitment Closed — View Status
+                </Link>
+              )
+            ) : recruitmentOpen ? (
+              <a
+                href="/api/auth/login?next=/apply"
+                className="dossier-btn-primary min-h-[44px] px-5 text-sm"
+              >
+                <DiscordMark className="h-4 w-4" />
+                <span>Sign in with Discord</span>
+              </a>
+            ) : (
+              <a
+                href="/api/auth/login?next=/roles"
+                className="dossier-btn-primary min-h-[44px] px-5 text-sm"
+              >
+                <DiscordMark className="h-4 w-4" />
+                <span>Sign in</span>
+              </a>
+            )}
 
-              <h1 className="text-3xl font-semibold tracking-tight text-[#f3f4f6] sm:text-5xl">
-                {factionName}
-              </h1>
-
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#9aa3b2] sm:text-base">
-                {settings.tagline ||
-                  "Submit your character dossier in one focused page, sign in with Discord OAuth2 to verify membership, and track staff review and role synchronization in real time."}
-              </p>
-
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                {user ? (
-                  user.hasFactionRole ? (
-                    <Link
-                      href="/roles"
-                      className="dossier-btn-primary min-h-[44px] px-5 py-2.5 text-sm"
-                    >
-                      <span>Role &amp; Promotion Request</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-                  ) : recruitmentOpen ? (
-                    <Link
-                      href="/apply"
-                      className="dossier-btn-primary min-h-[44px] px-5 py-2.5 text-sm"
-                    >
-                      <span>Open Application</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-                  ) : (
-                    <Link
-                      href="/apply"
-                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[#b43b40]/50 bg-[#b43b40]/15 px-5 py-2.5 text-sm font-semibold text-[#f3c4c6] transition-colors hover:bg-[#b43b40]/25"
-                    >
-                      <Lock className="h-4 w-4" aria-hidden="true" />
-                      <span>Recruitment Closed — View Status</span>
-                    </Link>
-                  )
-                ) : recruitmentOpen ? (
-                  <>
-                    <a
-                      href="/api/auth/login?next=/apply"
-                      className="dossier-btn-primary min-h-[44px] px-5 py-2.5 text-sm"
-                    >
-                      <DiscordMark className="h-4 w-4" />
-                      <span>Sign in with Discord</span>
-                    </a>
-                    <Link
-                      href="/apply"
-                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[#232732] bg-[#171a21] px-5 py-2.5 text-sm font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6]"
-                    >
-                      <span>View Portal</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <a
-                      href="/api/auth/login?next=/roles"
-                      className="dossier-btn-primary min-h-[44px] px-5 py-2.5 text-sm"
-                    >
-                      <DiscordMark className="h-4 w-4" />
-                      <span>Sign in (Members &amp; Staff)</span>
-                    </a>
-                    <span className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[#b43b40]/45 bg-[#b43b40]/12 px-4 py-2.5 text-xs font-medium text-[#f0a5a8]">
-                      <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Applications Paused</span>
-                    </span>
-                  </>
-                )}
-
-                {user?.isStaff ? (
-                  <Link
-                    href="/staff"
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[#232732] bg-[#171a21] px-5 py-2.5 text-sm font-medium text-[#f3f4f6] transition-colors hover:border-[#343b4a] hover:bg-[#1c2029]"
-                  >
-                    <ShieldCheck className="h-4 w-4 text-[#d99a2b]" aria-hidden="true" />
-                    <span>Staff Queue</span>
-                  </Link>
-                ) : null}
-              </div>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+              {!user && recruitmentOpen ? (
+                <Link
+                  href="/apply"
+                  className="text-[#b4afa3] underline-offset-4 hover:text-[#ece8df] hover:underline"
+                >
+                  Application Form
+                </Link>
+              ) : null}
+              <Link
+                href="/rules"
+                className="text-[#b4afa3] underline-offset-4 hover:text-[#ece8df] hover:underline"
+              >
+                Rules
+              </Link>
+              <Link
+                href="/roster"
+                className="text-[#b4afa3] underline-offset-4 hover:text-[#ece8df] hover:underline"
+              >
+                Roster
+              </Link>
+              {user?.isStaff ? (
+                <Link
+                  href="/staff"
+                  className="text-[#d1b470] underline-offset-4 hover:underline"
+                >
+                  Staff Queue
+                </Link>
+              ) : null}
             </div>
+          </div>
 
-            {/* Right Dossier Quick Links & Metadata Panel */}
-            <aside className="rounded-xl border border-[#232732] bg-[#14171f]/90 p-5 lg:col-span-4">
-              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-                Portal Directory
-              </p>
-              <dl className="mt-3.5 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between gap-2 border-b border-[#232732]/80 pb-2.5">
-                  <dt className="text-[#9aa3b2]">Status</dt>
-                  <dd
-                    className={`font-mono font-semibold ${
-                      recruitmentOpen ? "text-[#7fd1aa]" : "text-[#f0a5a8]"
-                    }`}
-                  >
-                    {recruitmentOpen ? "OPEN" : "CLOSED"}
-                  </dd>
-                </div>
-                {!user?.hasFactionRole ? (
-                  <div className="flex items-center justify-between gap-2 border-b border-[#232732]/80 pb-2.5">
-                    <dt className="text-[#9aa3b2]">CK Agreement</dt>
-                    <dd className="font-mono text-[#f3f4f6]">{agreementVersion.toUpperCase()}</dd>
-                  </div>
-                ) : null}
-                <div className="flex items-center justify-between gap-2 border-b border-[#232732]/80 pb-2.5">
-                  <dt className="text-[#9aa3b2]">Verification</dt>
-                  <dd className="font-mono text-[#f3f4f6]">Discord OAuth2</dd>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-[#9aa3b2]">Rules Version</dt>
-                  <dd className="font-mono text-[#f3f4f6]">
-                    {formatAgreementVersion(settings.rules_version).toUpperCase()}
-                  </dd>
-                </div>
-              </dl>
-
-              <div className="mt-5 grid grid-cols-2 gap-2">
-                <Link
-                  href="/rules"
-                  className="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-[#232732] bg-[#171a21] px-3 text-xs font-medium text-[#c9d1df] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6]"
-                >
-                  Read Rules
-                </Link>
-                <Link
-                  href="/roster"
-                  className="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-[#232732] bg-[#171a21] px-3 text-xs font-medium text-[#c9d1df] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6]"
-                >
-                  View Roster
-                </Link>
-              </div>
-            </aside>
+          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-1 font-mono text-[11px] text-[#8f8a7f]">
+            {!user?.hasFactionRole ? (
+              <span>CK Agreement {agreementVersion}</span>
+            ) : null}
+            <span>Rules {formatAgreementVersion(settings.rules_version)}</span>
+            <span>Discord OAuth2</span>
           </div>
         </section>
 
+        {/* How it works — Open 3-column hairline strip */}
         <section
-          aria-label="Application process"
-          className="mt-6 grid gap-4 md:grid-cols-3"
+          aria-labelledby="how-it-works-heading"
+          className="mt-14 border-t border-[#2c2b28] pt-8"
         >
-          {PROCESS_STEPS.map((step) => {
-            const Icon = step.icon;
-            return (
-              <div
-                key={step.index}
-                className="dossier-card flex flex-col justify-between p-6"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-medium tracking-wider text-[#858e9e]">
-                      {step.index} / {step.title.toUpperCase()}
-                    </span>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#232732] bg-[#171a21] text-[#9aa3b2]">
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                  </div>
-                  <h2 className="mt-4 text-base font-semibold text-[#f3f4f6]">
-                    {step.title}
-                  </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-[#9aa3b2]">
-                    {step.description}
-                  </p>
-                </div>
+          <h2
+            id="how-it-works-heading"
+            className="font-display text-2xl font-bold uppercase tracking-tight text-[#ece8df]"
+          >
+            How It Works
+          </h2>
+          <div className="mt-6 grid gap-8 md:grid-cols-3">
+            {PROCESS_STEPS.map((step, index) => (
+              <div key={step.title} className="space-y-1.5">
+                <p className="font-mono text-xs text-[#8f8a7f]">Step {index + 1}</p>
+                <h3 className="text-sm font-semibold text-[#ece8df]">{step.title}</h3>
+                <p className="text-sm leading-relaxed text-[#b4afa3]">{step.description}</p>
               </div>
-            );
-          })}
+            ))}
+          </div>
         </section>
 
+        {/* Latest News — Flat hairline-divided ledger */}
         {announcements.length > 0 ? (
           <section
-            aria-labelledby="latest-news-heading"
-            className="dossier-card mt-6 p-6 sm:p-8"
+            aria-labelledby="news-heading"
+            className="mt-14 border-t border-[#2c2b28] pt-8"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-[#232732] pb-4">
-              <div>
-                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-                  Broadcasts &amp; Updates
-                </p>
-                <h2
-                  id="latest-news-heading"
-                  className="mt-1 flex items-center gap-2 text-lg font-semibold text-[#f3f4f6]"
-                >
-                  <Megaphone className="h-4 w-4 text-[#d99a2b]" aria-hidden="true" />
-                  <span>Latest News</span>
-                </h2>
-              </div>
+            <div className="flex items-baseline justify-between gap-4">
+              <h2
+                id="news-heading"
+                className="font-display text-2xl font-bold uppercase tracking-tight text-[#ece8df]"
+              >
+                News
+              </h2>
               {user?.isStaff ? (
                 <Link
                   href="/staff/announcements"
-                  className="text-xs font-medium text-[#e7b455] hover:underline"
+                  className="text-xs text-[#d1b470] underline-offset-4 hover:underline"
                 >
-                  Manage →
+                  Manage
                 </Link>
               ) : null}
             </div>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 divide-y divide-[#2c2b28] border-y border-[#2c2b28]">
               {announcements.map((item) => {
                 const kindMeta =
-                  ANNOUNCEMENT_KIND_META[item.kind] ?? ANNOUNCEMENT_KIND_META.NOTICE;
+                  ANNOUNCEMENT_KIND_LABEL[item.kind] ?? ANNOUNCEMENT_KIND_LABEL.NOTICE;
                 return (
-                  <article
-                    key={item.id}
-                    className="rounded-lg border border-[#232732] bg-[#171a21]/70 p-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                  <article key={item.id} className="py-5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div className="flex flex-wrap items-baseline gap-2.5">
+                        <h3 className="text-sm font-semibold text-[#ece8df]">{item.title}</h3>
                         {item.pinned ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-[#d99a2b]/40 bg-[#d99a2b]/12 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#e7b455]">
-                            <Pin className="h-2.5 w-2.5" aria-hidden="true" />
-                            <span>Pinned</span>
+                          <span className="text-[11px] font-medium uppercase tracking-wide text-[#d1b470]">
+                            Pinned
                           </span>
                         ) : null}
                         <span
-                          className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${kindMeta.className}`}
+                          className={`text-[11px] font-medium uppercase tracking-wide ${kindMeta.className}`}
                         >
                           {kindMeta.label}
                         </span>
@@ -419,13 +317,10 @@ export default async function LandingPage({
                       <TimestampText
                         iso={item.created_at}
                         mode="relative"
-                        className="font-mono text-[11px] text-[#858e9e]"
+                        className="font-mono text-[11px] text-[#8f8a7f]"
                       />
                     </div>
-                    <h3 className="mt-2.5 text-sm font-semibold text-[#f3f4f6]">
-                      {item.title}
-                    </h3>
-                    <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-[#c9d1df]">
+                    <p className="mt-1.5 line-clamp-3 max-w-3xl whitespace-pre-wrap break-words text-sm leading-relaxed text-[#b4afa3]">
                       {item.body}
                     </p>
                   </article>
@@ -435,35 +330,27 @@ export default async function LandingPage({
           </section>
         ) : null}
 
+        {/* FAQ — Flat hairline-divided list */}
         {faqSections.length > 0 ? (
           <section
-            aria-labelledby="briefing-faq-heading"
-            className="dossier-card mt-6 p-6 sm:p-8"
+            aria-labelledby="faq-heading"
+            className="mt-14 border-t border-[#2c2b28] pt-8"
           >
-            <div className="border-b border-[#232732] pb-4">
-              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-                Briefing &amp; Information
-              </p>
-              <h2
-                id="briefing-faq-heading"
-                className="mt-1 text-lg font-semibold text-[#f3f4f6]"
-              >
-                Frequently Asked Questions
-              </h2>
-            </div>
-
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <h2
+              id="faq-heading"
+              className="font-display text-2xl font-bold uppercase tracking-tight text-[#ece8df]"
+            >
+              FAQ
+            </h2>
+            <dl className="mt-4 divide-y divide-[#2c2b28] border-y border-[#2c2b28]">
               {faqSections.map((block, index) => (
-                <div
-                  key={index}
-                  className="rounded-lg border border-[#232732] bg-[#171a21]/70 p-4"
-                >
-                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[#c9d1df]">
+                <div key={index} className="py-4">
+                  <dd className="max-w-3xl whitespace-pre-wrap break-words text-sm leading-relaxed text-[#b4afa3]">
                     {block}
-                  </p>
+                  </dd>
                 </div>
               ))}
-            </div>
+            </dl>
           </section>
         ) : null}
       </main>

@@ -67,7 +67,7 @@ export function TimestampText({
         className={className}
         suppressHydrationWarning
       >
-        {full} <span className="text-[#697282]">({relative})</span>
+        {full} <span className="text-[#8f8a7f]">({relative})</span>
       </time>
     );
   }

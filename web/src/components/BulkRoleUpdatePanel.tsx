@@ -1,16 +1,7 @@
 "use client";
 
 import { useId, useMemo, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  ChevronDown,
-  ChevronUp,
-  FileJson,
-  Loader2,
-  Play,
-  Trash2,
-  Upload,
-} from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2, Play, Trash2, Upload } from "lucide-react";
 import type { BulkPreviewRow, BulkRowStatus } from "@/lib/bulkRoleMatch";
 import type { ApiErrorResponse } from "@/lib/types";
 import { InlineAlert } from "./InlineAlert";
@@ -32,19 +23,20 @@ function statusBadge(status: BulkRowStatus): { label: string; className: string;
     case "ready":
       return {
         label: "Ready",
-        className: "border-[#34a874]/40 bg-[#34a874]/12 text-[#7fd1aa]",
+        className: "text-[11px] font-medium uppercase tracking-wide text-[#a8b482]",
         bucket: "READY",
       };
     case "already_at_role":
       return {
         label: "No Change",
-        className: "border-[#343b4a] bg-[#171a21] text-[#9aa3b2]",
+        className: "text-[11px] font-medium uppercase tracking-wide text-[#8f8a7f]",
         bucket: "NO_CHANGE",
       };
     case "display_only_role":
       return {
         label: "Read-only",
-        className: "border-[#d99a2b]/40 bg-[#d99a2b]/12 text-[#e7b455]",
+        className:
+          "rounded-[2px] border border-[#c4a35a]/60 px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-[#d1b470]",
         bucket: "SKIPPED",
       };
     case "ambiguous_member":
@@ -52,19 +44,19 @@ function statusBadge(status: BulkRowStatus): { label: string; className: string;
     case "ambiguous_division":
       return {
         label: "Ambiguous",
-        className: "border-[#d99a2b]/45 bg-[#d99a2b]/15 text-[#ecc16b]",
+        className: "text-[11px] font-medium uppercase tracking-wide text-[#d1b470]",
         bucket: "SKIPPED",
       };
     case "duplicate_user":
       return {
         label: "Duplicate",
-        className: "border-[#343b4a] bg-[#171a21] text-[#9aa3b2]",
+        className: "text-[11px] font-medium uppercase tracking-wide text-[#8f8a7f]",
         bucket: "SKIPPED",
       };
     default:
       return {
         label: "Skipped",
-        className: "border-[#d94f56]/40 bg-[#d94f56]/12 text-[#e6787d]",
+        className: "text-[11px] font-medium uppercase tracking-wide text-[#d46a6a]",
         bucket: "SKIPPED",
       };
   }
@@ -261,29 +253,28 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className="flex min-h-[56px] w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-[#171a21]/60"
+        className="flex min-h-[56px] w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-[#1e1e1b]"
       >
-        <div className="flex items-center gap-2.5">
-          <FileJson className="h-4 w-4 shrink-0 text-[#d99a2b]" aria-hidden="true" />
-          <div>
-            <h2 className="text-sm font-semibold text-[#f3f4f6]">Bulk Role Update (JSON)</h2>
-            <p className="text-xs text-[#9aa3b2]">
-              Match by partial name/userId with role and/or division — matches Export JSON schema.
-            </p>
-          </div>
+        <div>
+          <h2 className="font-display text-lg font-semibold text-[#ece8df]">
+            Bulk Role Update (JSON)
+          </h2>
+          <p className="text-xs text-[#8f8a7f]">
+            Match by partial name or userId with role and/or division — matches Export JSON schema.
+          </p>
         </div>
         {open ? (
-          <ChevronUp className="h-4 w-4 shrink-0 text-[#858e9e]" aria-hidden="true" />
+          <ChevronUp className="h-4 w-4 shrink-0 text-[#8f8a7f]" aria-hidden="true" />
         ) : (
-          <ChevronDown className="h-4 w-4 shrink-0 text-[#858e9e]" aria-hidden="true" />
+          <ChevronDown className="h-4 w-4 shrink-0 text-[#8f8a7f]" aria-hidden="true" />
         )}
       </button>
 
       {open ? (
-        <div id={panelId} className="space-y-4 border-t border-[#232732] p-5">
+        <div id={panelId} className="space-y-4 border-t border-[#2c2b28] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-[11px] text-[#858e9e]">
-              Accepts name/userId + role/roleName/roleId and/or division + optional reason (max 100 rows)
+            <span className="font-mono text-[11px] text-[#8f8a7f]">
+              name/userId + role/roleName/roleId and/or division + optional reason (max 100 rows)
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <input
@@ -296,26 +287,26 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#232732] bg-[#171a21] px-3 py-1.5 text-xs font-medium text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] sm:min-h-0"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-transparent px-3 py-1.5 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] sm:min-h-[32px]"
               >
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Upload .json</span>
               </button>
 
               {confirmingExample ? (
-                <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#d99a2b]/40 bg-[#d99a2b]/10 px-2.5 py-1 text-xs">
-                  <span className="text-[#ecc16b]">Replace input?</span>
+                <div className="inline-flex min-h-[40px] items-center gap-2 rounded-[2px] border border-[#c4a35a]/60 bg-[#141412] px-2.5 py-1 text-xs sm:min-h-[32px]">
+                  <span className="text-[#d1b470]">Replace input?</span>
                   <button
                     type="button"
                     onClick={applyExample}
-                    className="font-semibold text-[#f3f4f6] hover:underline"
+                    className="font-semibold text-[#ece8df] hover:underline"
                   >
                     Yes
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmingExample(false)}
-                    className="text-[#9aa3b2] hover:text-[#f3f4f6]"
+                    className="text-[#8f8a7f] hover:text-[#ece8df]"
                   >
                     Cancel
                   </button>
@@ -330,7 +321,7 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
                       applyExample();
                     }
                   }}
-                  className="min-h-[40px] rounded-lg border border-[#232732] bg-[#171a21] px-2.5 py-1.5 font-mono text-[11px] text-[#9aa3b2] hover:border-[#343b4a] hover:text-[#f3f4f6] sm:min-h-0"
+                  className="min-h-[40px] rounded-[2px] border border-[#2c2b28] bg-transparent px-2.5 py-1.5 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] sm:min-h-[32px]"
                 >
                   Example
                 </button>
@@ -340,7 +331,7 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
                 <button
                   type="button"
                   onClick={resetAll}
-                  className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#232732] bg-[#171a21] px-2.5 py-1.5 text-xs text-[#9aa3b2] hover:border-[#d94f56]/40 hover:text-[#e6787d] sm:min-h-0"
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-[2px] border border-[#2c2b28] bg-transparent px-2.5 py-1.5 text-xs text-[#b4afa3] transition-colors hover:border-[#9e3535] hover:text-[#d46a6a] sm:min-h-[32px]"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Clear</span>
@@ -367,7 +358,7 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
           />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 text-xs text-[#9aa3b2] sm:min-h-0">
+            <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 text-xs text-[#b4afa3] sm:min-h-[32px]">
               <input
                 type="checkbox"
                 checked={sendDms}
@@ -375,7 +366,7 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
                   setSendDms(e.target.checked);
                   setConfirmingApply(false);
                 }}
-                className="h-4 w-4 accent-[#d99a2b]"
+                className="h-4 w-4 accent-[#c4a35a]"
               />
               <span>Send Discord DM to each updated member</span>
             </label>
@@ -385,9 +376,11 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
                 type="button"
                 onClick={() => void runRequest("preview")}
                 disabled={loading !== null}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#171a21] px-4 py-2 text-xs font-semibold text-[#f3f4f6] hover:bg-[#1e222b] disabled:opacity-50 sm:min-h-0"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[2px] border border-[#45433e] bg-transparent px-4 py-2 text-xs font-semibold text-[#ece8df] transition-colors hover:bg-[#1e1e1b] disabled:opacity-50 sm:min-h-[36px]"
               >
-                {loading === "preview" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                {loading === "preview" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : null}
                 <span>Preview Changes</span>
               </button>
 
@@ -396,10 +389,10 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
                   type="button"
                   onClick={handleApplyClick}
                   disabled={loading !== null}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb] disabled:opacity-50 sm:min-h-0"
+                  className="dossier-btn-primary min-h-[44px] px-4 py-2 text-xs sm:min-h-[36px]"
                 >
                   {loading === "apply" ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                   ) : (
                     <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
@@ -412,25 +405,22 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
           {confirmingApply && previewSummary ? (
             <InlineAlert variant="warning">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="inline-flex items-start gap-2">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    Queue <strong>{previewSummary.ready}</strong> live Discord update(s)
-                    {sendDms ? " and send direct messages to all affected members" : ""}?
-                  </span>
+                <span>
+                  Queue <strong>{previewSummary.ready}</strong> live Discord update(s)
+                  {sendDms ? " and send direct messages to all affected members" : ""}?
                 </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setConfirmingApply(false)}
-                    className="min-h-[36px] rounded-md border border-[#343b4a] bg-[#171a21] px-3 py-1 text-xs text-[#f3f4f6]"
+                    className="min-h-[40px] rounded-[2px] border border-[#2c2b28] bg-transparent px-3 py-1 text-xs text-[#ece8df] hover:border-[#45433e] sm:min-h-[32px]"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={() => void runRequest("apply")}
-                    className="min-h-[36px] rounded-md border border-[#343b4a] bg-[#f3f4f6] px-3 py-1 text-xs font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb]"
+                    className="dossier-btn-primary min-h-[40px] px-3 py-1 text-xs sm:min-h-[32px]"
                   >
                     Confirm &amp; Queue
                   </button>
@@ -443,34 +433,35 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
           {success ? <InlineAlert variant="success">{success}</InlineAlert> : null}
 
           {previewSummary && previewRows ? (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
+            <div className="space-y-3 pt-1">
+              <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[#2c2b28]">
+                <div className="flex flex-wrap gap-4 text-xs">
                   {(
                     [
-                      { key: "ALL", label: `All: ${previewSummary.total}` },
-                      { key: "READY", label: `Ready: ${previewSummary.ready}` },
-                      { key: "NO_CHANGE", label: `No Change: ${previewSummary.alreadyAtRole}` },
-                      { key: "SKIPPED", label: `Skipped: ${previewSummary.skipped}` },
+                      { key: "ALL", label: "All", count: previewSummary.total },
+                      { key: "READY", label: "Ready", count: previewSummary.ready },
+                      { key: "NO_CHANGE", label: "No Change", count: previewSummary.alreadyAtRole },
+                      { key: "SKIPPED", label: "Skipped", count: previewSummary.skipped },
                     ] as const
-                  ).map((chip) => (
+                  ).map((tab) => (
                     <button
-                      key={chip.key}
+                      key={tab.key}
                       type="button"
-                      onClick={() => setPreviewFilter(chip.key)}
-                      className={`min-h-[34px] rounded-lg border px-2.5 py-1 transition-colors sm:min-h-0 ${
-                        previewFilter === chip.key
-                          ? "border-[#f3f4f6]/45 bg-[#1c2029] text-[#f3f4f6]"
-                          : "border-[#232732] bg-[#171a21] text-[#9aa3b2] hover:text-[#f3f4f6]"
+                      onClick={() => setPreviewFilter(tab.key)}
+                      className={`-mb-px inline-flex min-h-[40px] items-center gap-1.5 border-b-2 pb-2 text-xs font-medium transition-colors sm:min-h-[34px] ${
+                        previewFilter === tab.key
+                          ? "border-[#ece8df] text-[#ece8df]"
+                          : "border-transparent text-[#8f8a7f] hover:text-[#ece8df]"
                       }`}
                     >
-                      {chip.label}
+                      <span>{tab.label}</span>
+                      <span className="font-mono text-[11px] text-[#8f8a7f]">{tab.count}</span>
                     </button>
                   ))}
                 </div>
 
                 {previewStale ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d99a2b]/40 bg-[#d99a2b]/12 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#e7b455]">
+                  <span className="mb-2 rounded-[2px] border border-[#c4a35a]/60 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-[#d1b470]">
                     Re-preview needed
                   </span>
                 ) : null}
@@ -478,55 +469,51 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
 
               <div className={`transition-opacity ${previewStale ? "opacity-55" : ""}`}>
                 {/* Desktop Table */}
-                <div className="hidden max-h-96 overflow-auto rounded-lg border border-[#232732] md:block">
+                <div className="hidden max-h-96 overflow-auto md:block">
                   <table className="w-full text-left text-xs">
-                    <thead className="sticky top-0 border-b border-[#232732] bg-[#111318] font-mono text-[10px] uppercase tracking-wider text-[#858e9e]">
+                    <thead className="sticky top-0 border-b border-[#2c2b28] bg-[#141412] text-[11px] font-medium uppercase tracking-[0.06em] text-[#8f8a7f]">
                       <tr>
-                        <th className="px-3 py-2">Input</th>
-                        <th className="px-3 py-2">Matched Member</th>
-                        <th className="px-3 py-2">Change / Note</th>
-                        <th className="px-3 py-2 text-right">Status</th>
+                        <th className="px-3 py-2 font-medium">Input</th>
+                        <th className="px-3 py-2 font-medium">Matched Member</th>
+                        <th className="px-3 py-2 font-medium">Change / Note</th>
+                        <th className="px-3 py-2 text-right font-medium">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#232732]/70">
+                    <tbody className="divide-y divide-[#2c2b28]">
                       {filteredRows.map((row) => {
                         const badge = statusBadge(row.status);
                         return (
-                          <tr key={row.index} className="bg-[#111318]/60">
-                            <td className="px-3 py-2 font-mono text-[11px] text-[#c9d1df]">
+                          <tr key={row.index} className="transition-colors hover:bg-[#1e1e1b]">
+                            <td className="px-3 py-2.5 font-mono text-[11px] text-[#b4afa3]">
                               <div>{row.inputName || row.inputUserId || "—"}</div>
-                              <div className="text-[10px] text-[#858e9e]">
+                              <div className="text-[10px] text-[#8f8a7f]">
                                 {[row.inputRole, row.inputDivision ? `Div: ${row.inputDivision}` : null]
                                   .filter(Boolean)
                                   .join(" · ") || "—"}
                               </div>
                             </td>
-                            <td className="px-3 py-2 text-[#f3f4f6]">
+                            <td className="px-3 py-2.5 text-[#ece8df]">
                               {row.matchedDisplayName ? (
                                 <>
                                   <div className="font-medium">{row.matchedDisplayName}</div>
-                                  <div className="font-mono text-[10px] text-[#858e9e]">
+                                  <div className="font-mono text-[10px] text-[#8f8a7f]">
                                     @{row.matchedUsername}
                                   </div>
                                 </>
                               ) : (
-                                <span className="text-[#858e9e]">—</span>
+                                <span className="text-[#8f8a7f]">—</span>
                               )}
                             </td>
-                            <td className="px-3 py-2 text-[#9aa3b2]">
+                            <td className="px-3 py-2.5 text-[#b4afa3]">
                               <div>{row.message}</div>
                               {row.candidates && row.candidates.length > 0 ? (
-                                <div className="mt-0.5 font-mono text-[10px] text-[#e7b455]">
+                                <div className="mt-0.5 font-mono text-[10px] text-[#d1b470]">
                                   Matches: {row.candidates.join(", ")}
                                 </div>
                               ) : null}
                             </td>
-                            <td className="px-3 py-2 text-right">
-                              <span
-                                className={`inline-block rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${badge.className}`}
-                              >
-                                {badge.label}
-                              </span>
+                            <td className="px-3 py-2.5 text-right">
+                              <span className={`inline-block ${badge.className}`}>{badge.label}</span>
                             </td>
                           </tr>
                         );
@@ -535,35 +522,28 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
                   </table>
                 </div>
 
-                {/* Mobile Stacked Cards */}
-                <div className="max-h-96 space-y-2 overflow-y-auto md:hidden">
+                {/* Mobile Stacked Rows */}
+                <div className="max-h-96 divide-y divide-[#2c2b28] overflow-y-auto md:hidden">
                   {filteredRows.map((row) => {
                     const badge = statusBadge(row.status);
                     return (
-                      <div
-                        key={row.index}
-                        className="space-y-1.5 rounded-lg border border-[#232732] bg-[#111318]/80 p-3 text-xs"
-                      >
+                      <div key={row.index} className="space-y-1.5 py-3 text-xs">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="truncate font-medium text-[#f3f4f6]">
+                            <div className="truncate font-medium text-[#ece8df]">
                               {row.matchedDisplayName || row.inputName || row.inputUserId || "—"}
                             </div>
-                            <div className="font-mono text-[10px] text-[#858e9e]">
+                            <div className="font-mono text-[10px] text-[#8f8a7f]">
                               {[row.inputRole, row.inputDivision ? `Div: ${row.inputDivision}` : null]
                                 .filter(Boolean)
                                 .join(" · ") || "—"}
                             </div>
                           </div>
-                          <span
-                            className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${badge.className}`}
-                          >
-                            {badge.label}
-                          </span>
+                          <span className={`shrink-0 ${badge.className}`}>{badge.label}</span>
                         </div>
-                        <p className="text-[11px] text-[#9aa3b2]">{row.message}</p>
+                        <p className="text-[11px] text-[#b4afa3]">{row.message}</p>
                         {row.candidates && row.candidates.length > 0 ? (
-                          <p className="font-mono text-[10px] text-[#e7b455]">
+                          <p className="font-mono text-[10px] text-[#d1b470]">
                             Matches: {row.candidates.join(", ")}
                           </p>
                         ) : null}

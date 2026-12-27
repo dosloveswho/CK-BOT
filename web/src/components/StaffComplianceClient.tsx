@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BellRing, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 import { formatAgreementVersion } from "@/lib/formatting";
 import type {
   ApiErrorResponse,
@@ -139,20 +139,21 @@ export function StaffComplianceClient({ initialUser }: { initialUser: SessionUse
     <div className="space-y-6">
       <header className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-              Administration · Rules{" "}
-              {data ? formatAgreementVersion(data.rulesVersion) : ""}
-            </p>
-            <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
+          <div className="flex flex-wrap items-baseline gap-3">
+            <h1 className="font-display text-3xl font-bold tracking-[0.02em] text-[#ece8df] sm:text-4xl">
               Rules Compliance
             </h1>
+            {data ? (
+              <span className="font-mono text-xs text-[#8f8a7f]">
+                {formatAgreementVersion(data.rulesVersion)}
+              </span>
+            ) : null}
           </div>
           <button
             type="button"
             onClick={() => void loadCompliance(true)}
             disabled={refreshing || loading}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#232732] bg-[#111318] px-3.5 py-2 text-xs font-medium text-[#9aa3b2] transition-colors hover:border-[#343b4a] hover:text-[#f3f4f6] disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3.5 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>Refresh</span>
@@ -170,17 +171,15 @@ export function StaffComplianceClient({ initialUser }: { initialUser: SessionUse
           <section className="dossier-card space-y-4 p-5 sm:p-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="font-mono text-[11px] uppercase tracking-wider text-[#858e9e]">
-                  Acknowledged Members
-                </p>
-                <p className="mt-1 font-mono text-2xl font-semibold text-[#f3f4f6]">
+                <p className="text-xs font-medium text-[#8f8a7f]">Acknowledged members</p>
+                <p className="mt-1 font-mono text-2xl font-semibold text-[#ece8df]">
                   {acked}{" "}
-                  <span className="text-base font-normal text-[#858e9e]">/ {total}</span>
+                  <span className="text-base font-normal text-[#8f8a7f]">/ {total}</span>
                 </p>
               </div>
               <div className="text-right font-mono">
-                <p className="text-xl font-semibold text-[#7fd1aa]">{pct}%</p>
-                <p className="text-[11px] text-[#858e9e]">{pending.length} pending</p>
+                <p className="text-xl font-semibold text-[#a8b482]">{pct}%</p>
+                <p className="text-[11px] text-[#8f8a7f]">{pending.length} pending</p>
               </div>
             </div>
 
@@ -190,29 +189,29 @@ export function StaffComplianceClient({ initialUser }: { initialUser: SessionUse
               aria-valuemin={0}
               aria-valuemax={100}
               aria-label="Rules acknowledgment progress"
-              className="h-2.5 w-full overflow-hidden rounded-full border border-[#232732] bg-[#171a21]"
+              className="h-2 w-full overflow-hidden rounded-[1px] border border-[#2c2b28] bg-[#141412]"
             >
               <div
-                className="h-full rounded-full bg-[#34a874] transition-all duration-300"
+                className="h-full rounded-[1px] bg-[#8d9968] transition-all duration-300"
                 style={{ width: `${pct}%` }}
               />
             </div>
 
             {pending.length > 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#232732] pt-4">
-                <p className="text-xs text-[#9aa3b2]">
-                  Members reminded within the last 24 hours are automatically skipped (max 200 per batch).
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#2c2b28] pt-4">
+                <p className="text-xs text-[#8f8a7f]">
+                  Members reminded within the last 24 hours are skipped automatically (max 200 per batch).
                 </p>
                 {confirmRemindAll ? (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-[#e7b455]">
+                    <span className="text-xs text-[#d1b470]">
                       Send DM to {pending.length} pending member{pending.length === 1 ? "" : "s"}?
                     </span>
                     <button
                       type="button"
                       onClick={() => setConfirmRemindAll(false)}
                       disabled={remindingAll}
-                      className="inline-flex min-h-[40px] items-center rounded-lg border border-[#232732] bg-[#171a21] px-3 text-xs font-medium text-[#9aa3b2] hover:text-[#f3f4f6] sm:min-h-[34px]"
+                      className="inline-flex min-h-[44px] items-center rounded-[2px] border border-[#2c2b28] bg-transparent px-3 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] sm:min-h-[34px]"
                     >
                       Cancel
                     </button>
@@ -220,13 +219,11 @@ export function StaffComplianceClient({ initialUser }: { initialUser: SessionUse
                       type="button"
                       onClick={() => void sendReminder({ all: true })}
                       disabled={remindingAll}
-                      className="dossier-btn-primary min-h-[40px] px-3.5 text-xs sm:min-h-[34px]"
+                      className="dossier-btn-primary min-h-[44px] px-3.5 text-xs sm:min-h-[34px]"
                     >
                       {remindingAll ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                      ) : (
-                        <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
+                      ) : null}
                       <span>Confirm Remind All</span>
                     </button>
                   </div>
@@ -234,9 +231,8 @@ export function StaffComplianceClient({ initialUser }: { initialUser: SessionUse
                   <button
                     type="button"
                     onClick={() => setConfirmRemindAll(true)}
-                    className="dossier-btn-primary min-h-[42px] px-4 text-xs sm:min-h-[36px]"
+                    className="dossier-btn-primary min-h-[44px] px-4 text-xs sm:min-h-[36px]"
                   >
-                    <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Remind All ({pending.length})</span>
                   </button>
                 )}
@@ -245,38 +241,35 @@ export function StaffComplianceClient({ initialUser }: { initialUser: SessionUse
           </section>
 
           {pending.length === 0 ? (
-            <section className="dossier-card flex flex-col items-center justify-center px-6 py-14 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#34a874]/35 bg-[#34a874]/10 text-[#59c191]">
-                <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <h2 className="mt-4 text-base font-semibold text-[#f3f4f6]">Full Compliance</h2>
-              <p className="mt-1 max-w-sm text-sm text-[#9aa3b2]">
+            <section className="dossier-card px-6 py-14 text-center">
+              <h2 className="font-display text-xl font-semibold text-[#a8b482]">Full Compliance</h2>
+              <p className="mx-auto mt-1.5 max-w-sm text-sm text-[#8f8a7f]">
                 Every synced faction member has acknowledged the current rules version.
               </p>
             </section>
           ) : (
-            <section className="dossier-card divide-y divide-[#232732]">
+            <section className="dossier-card divide-y divide-[#2c2b28]">
               {pending.map((member) => {
                 const isBusy = Boolean(busyByUser[member.user_id]);
                 return (
                   <article
                     key={member.user_id}
-                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-3 p-4 transition-colors hover:bg-[#1e1e1b] sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <UserAvatar src={member.avatarUrl} alt={member.displayName} size={36} />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-sm font-semibold text-[#f3f4f6]">
+                          <span className="truncate text-sm font-semibold text-[#ece8df]">
                             {member.displayName}
                           </span>
                           {member.highest_role_name ? (
-                            <span className="rounded-full border border-[#343b4a] bg-[#171a21] px-2 py-0.5 text-[11px] text-[#c9d1df]">
+                            <span className="text-xs text-[#b4afa3]">
                               {member.highest_role_name}
                             </span>
                           ) : null}
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#858e9e]">
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#8f8a7f]">
                           <span>@{member.username}</span>
                           <CopyIdButton value={member.user_id} label="ID" />
                           <span>
@@ -297,13 +290,11 @@ export function StaffComplianceClient({ initialUser }: { initialUser: SessionUse
                       type="button"
                       disabled={isBusy || remindingAll}
                       onClick={() => void sendReminder({ userIds: [member.user_id] })}
-                      className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#171a21] px-3.5 text-xs font-medium text-[#f3f4f6] transition-colors hover:bg-[#1c2029] disabled:opacity-50 sm:min-h-[34px]"
+                      className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-[2px] border border-[#45433e] bg-transparent px-3.5 text-xs font-medium text-[#ece8df] transition-colors hover:bg-[#1e1e1b] disabled:opacity-50 sm:min-h-[34px]"
                     >
                       {isBusy ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                      ) : (
-                        <BellRing className="h-3.5 w-3.5 text-[#d99a2b]" aria-hidden="true" />
-                      )}
+                      ) : null}
                       <span>Remind</span>
                     </button>
                   </article>

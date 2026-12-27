@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
 import type { ApiErrorResponse, DivisionConfig, PortalSettingsRow, SessionUser } from "@/lib/types";
 import { InlineAlert } from "./InlineAlert";
 import { SkeletonList } from "./SkeletonList";
@@ -156,7 +156,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
       const divisionsPayload: DivisionConfig[] = (form.divisions_json ?? []).map((d, idx) => ({
         id: d.id.trim() || slugifyDivisionId(d.name, idx),
         name: d.name.trim(),
-        color: d.color.trim() || "#d99a2b",
+        color: d.color.trim() || "#c4a35a",
         discordRoleId: d.discordRoleId?.trim() || null,
       }));
 
@@ -210,12 +210,9 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
 
   return (
     <div className="space-y-6 pb-24">
-      <header>
-        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#858e9e]">
-          Administration · Portal Controls
-        </p>
-        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
-          Portal Settings &amp; Rules
+      <header className="space-y-3">
+        <h1 className="font-display text-3xl font-bold tracking-[0.02em] text-[#ece8df] sm:text-4xl">
+          Settings
         </h1>
         <StaffTabs active="settings" />
       </header>
@@ -223,22 +220,19 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
       {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
 
       {loading || !form ? (
-        <div className="dossier-card p-6">
-          <SkeletonList rows={6} />
-        </div>
+        <SkeletonList rows={6} />
       ) : (
-        <form onSubmit={handleSave} className="space-y-5">
+        <form onSubmit={handleSave} className="divide-y divide-[#2c2b28]">
           {/* Recruitment Toggle */}
-          <section className="dossier-card space-y-4 p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-4">
+          <section className="space-y-4 pb-8 pt-1">
+            <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h2 className="text-base font-semibold text-[#f3f4f6]">Recruitment Status</h2>
-                <p className="text-xs text-[#9aa3b2]">
+                <h2 className="font-display text-xl font-semibold text-[#ece8df]">
+                  Recruitment Status
+                </h2>
+                <p className="mt-0.5 text-xs text-[#8f8a7f]">
                   Pause or reopen new applications on{" "}
-                  <code className="rounded border border-[#232732] bg-[#171a21] px-1.5 py-0.5 font-mono text-[11px] text-[#f3f4f6]">
-                    /apply
-                  </code>{" "}
-                  immediately without redeploying.
+                  <code className="dossier-code-chip">/apply</code> immediately without redeploying.
                 </p>
               </div>
               <button
@@ -247,20 +241,20 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                 aria-label="Toggle recruitment status open or closed"
                 aria-checked={form.recruitment_open}
                 onClick={() => setForm({ ...form, recruitment_open: !form.recruitment_open })}
-                className={`min-h-[40px] shrink-0 rounded-full border px-4 py-1.5 font-mono text-xs font-semibold transition-colors sm:min-h-0 ${
+                className={`min-h-[40px] shrink-0 rounded-[2px] border px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors sm:min-h-[34px] ${
                   form.recruitment_open
-                    ? "border-[#34a874] bg-[#34a874]/15 text-[#7fd1aa]"
-                    : "border-[#b43b40] bg-[#b43b40]/20 text-[#f3c6c8]"
+                    ? "border-[#8d9968] bg-transparent text-[#a8b482] hover:bg-[#1e1e1b]"
+                    : "border-[#9e3535] bg-transparent text-[#d46a6a] hover:bg-[#1e1e1b]"
                 }`}
               >
-                {form.recruitment_open ? "OPEN" : "CLOSED"}
+                {form.recruitment_open ? "Open" : "Closed"}
               </button>
             </div>
 
             <div>
               <label
                 htmlFor="settings-closed-message"
-                className="mb-1 block text-xs font-medium text-[#9aa3b2]"
+                className="mb-1 block text-xs font-medium text-[#b4afa3]"
               >
                 Closed Message
               </label>
@@ -278,7 +272,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
               <div>
                 <label
                   htmlFor="settings-reject-cooldown"
-                  className="mb-1 block text-xs font-medium text-[#9aa3b2]"
+                  className="mb-1 block text-xs font-medium text-[#b4afa3]"
                 >
                   Reapply Cooldown after Rejection (days, 0 = none)
                 </label>
@@ -300,7 +294,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
               <div>
                 <label
                   htmlFor="settings-ck-cooldown"
-                  className="mb-1 block text-xs font-medium text-[#9aa3b2]"
+                  className="mb-1 block text-xs font-medium text-[#b4afa3]"
                 >
                   Reapply Cooldown after CK (days, 0 = none)
                 </label>
@@ -323,16 +317,15 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
           </section>
 
           {/* Roster & Branding */}
-          <section className="dossier-card space-y-4 p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-4">
+          <section className="space-y-4 py-8">
+            <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h2 className="text-base font-semibold text-[#f3f4f6]">Public Roster &amp; Branding</h2>
-                <p className="text-xs text-[#9aa3b2]">
-                  Allow members to view{" "}
-                  <code className="rounded border border-[#232732] bg-[#171a21] px-1.5 py-0.5 font-mono text-[11px] text-[#f3f4f6]">
-                    /roster
-                  </code>{" "}
-                  and customize the landing page header.
+                <h2 className="font-display text-xl font-semibold text-[#ece8df]">
+                  Public Roster &amp; Branding
+                </h2>
+                <p className="mt-0.5 text-xs text-[#8f8a7f]">
+                  Allow members to view <code className="dossier-code-chip">/roster</code> and
+                  customize the landing page header.
                 </p>
               </div>
               <button
@@ -340,14 +333,16 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                 role="switch"
                 aria-label="Toggle public roster visibility"
                 aria-checked={form.public_roster_enabled}
-                onClick={() => setForm({ ...form, public_roster_enabled: !form.public_roster_enabled })}
-                className={`min-h-[40px] shrink-0 rounded-full border px-4 py-1.5 font-mono text-xs font-semibold transition-colors sm:min-h-0 ${
+                onClick={() =>
+                  setForm({ ...form, public_roster_enabled: !form.public_roster_enabled })
+                }
+                className={`min-h-[40px] shrink-0 rounded-[2px] border px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors sm:min-h-[34px] ${
                   form.public_roster_enabled
-                    ? "border-[#34a874] bg-[#34a874]/15 text-[#7fd1aa]"
-                    : "border-[#343b4a] bg-[#171a21] text-[#9aa3b2]"
+                    ? "border-[#8d9968] bg-transparent text-[#a8b482] hover:bg-[#1e1e1b]"
+                    : "border-[#2c2b28] bg-transparent text-[#8f8a7f] hover:border-[#45433e] hover:text-[#ece8df]"
                 }`}
               >
-                {form.public_roster_enabled ? "PUBLIC" : "PRIVATE"}
+                {form.public_roster_enabled ? "Public" : "Private"}
               </button>
             </div>
 
@@ -355,7 +350,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
               <div>
                 <label
                   htmlFor="settings-banner-url"
-                  className="mb-1 block text-xs font-medium text-[#9aa3b2]"
+                  className="mb-1 block text-xs font-medium text-[#b4afa3]"
                 >
                   Banner Image URL (optional https://)
                 </label>
@@ -371,7 +366,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
               <div>
                 <label
                   htmlFor="settings-tagline"
-                  className="mb-1 block text-xs font-medium text-[#9aa3b2]"
+                  className="mb-1 block text-xs font-medium text-[#b4afa3]"
                 >
                   Landing Tagline (optional)
                 </label>
@@ -390,7 +385,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
             <div>
               <label
                 htmlFor="settings-faq-text"
-                className="mb-1 block text-xs font-medium text-[#9aa3b2]"
+                className="mb-1 block text-xs font-medium text-[#b4afa3]"
               >
                 Lore / FAQ (optional, shown on homepage)
               </label>
@@ -408,7 +403,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
             <div>
               <label
                 htmlFor="settings-announcement-channel"
-                className="mb-1 block text-xs font-medium text-[#9aa3b2]"
+                className="mb-1 block text-xs font-medium text-[#b4afa3]"
               >
                 Announcement Channel ID (optional Discord snowflake)
               </label>
@@ -426,9 +421,9 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                 }`}
               />
               {announcementChannelError ? (
-                <p className="mt-1 text-xs text-[#e6787d]">{announcementChannelError}</p>
+                <p className="mt-1 text-xs text-[#d46a6a]">{announcementChannelError}</p>
               ) : (
-                <p className="mt-1 text-[11px] text-[#858e9e]">
+                <p className="mt-1 text-[11px] text-[#8f8a7f]">
                   Used when &ldquo;Post to Discord&rdquo; is enabled in Announcements. Leave blank to disable Discord cross-posting.
                 </p>
               )}
@@ -436,11 +431,13 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
           </section>
 
           {/* Divisions / Squads */}
-          <section className="dossier-card space-y-4 p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <section className="space-y-4 py-8">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold text-[#f3f4f6]">Divisions / Squads</h2>
-                <p className="text-xs text-[#9aa3b2]">
+                <h2 className="font-display text-xl font-semibold text-[#ece8df]">
+                  Divisions / Squads
+                </h2>
+                <p className="mt-0.5 text-xs text-[#8f8a7f]">
                   Create squads for your roster. Discord Role ID is optional (if set, the bot syncs it automatically).
                 </p>
               </div>
@@ -458,34 +455,32 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                       {
                         id: `division-${nextIdx}-${Date.now().toString(36).slice(-4)}`,
                         name: "",
-                        color: "#d99a2b",
+                        color: "#c4a35a",
                         discordRoleId: null,
                       },
                     ],
                   });
                 }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#171a21] px-3 py-1.5 text-xs font-medium text-[#f3f4f6] hover:bg-[#1e222b] disabled:opacity-45 sm:min-h-0"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[2px] border border-[#45433e] bg-transparent px-3 py-1.5 text-xs font-medium text-[#ece8df] transition-colors hover:bg-[#1e1e1b] disabled:opacity-45 sm:min-h-[34px]"
               >
-                <Plus className="h-3.5 w-3.5 text-[#d99a2b]" aria-hidden="true" />
+                <Plus className="h-3.5 w-3.5 text-[#b4afa3]" aria-hidden="true" />
                 <span>Add Division</span>
               </button>
             </div>
 
             {(form.divisions_json ?? []).length === 0 ? (
-              <p className="rounded-lg border border-[#232732] bg-[#171a21]/40 py-5 text-center text-xs text-[#858e9e]">
+              <p className="py-5 text-xs text-[#8f8a7f]">
                 No divisions configured yet. Click &ldquo;Add Division&rdquo; to create your first squad.
               </p>
             ) : (
-              <div className="space-y-2.5">
+              <div className="divide-y divide-[#2c2b28] border-t border-[#2c2b28]">
                 {(form.divisions_json ?? []).map((div, idx) => {
                   const divErr = divisionErrors[idx];
-                  const safeHex = /^#[0-9a-fA-F]{6}$/.test(div.color) ? div.color : "#d99a2b";
+                  const safeHex = /^#[0-9a-fA-F]{6}$/.test(div.color) ? div.color : "#c4a35a";
                   return (
                     <div
                       key={div.id || idx}
-                      className={`space-y-2 rounded-lg border bg-[#171a21]/50 p-3 ${
-                        divErr ? "border-[#d94f56]/55" : "border-[#232732]"
-                      }`}
+                      className={`space-y-2 py-3.5 ${divErr ? "border-l-2 border-[#9e3535] pl-3" : ""}`}
                     >
                       <div className="grid gap-2.5 sm:grid-cols-[1fr_auto_1fr_auto] sm:items-center">
                         <input
@@ -502,7 +497,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                           className="dossier-input min-h-[44px] py-1.5 text-base sm:min-h-0 sm:text-xs"
                         />
 
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2.5">
                           <input
                             type="color"
                             value={safeHex}
@@ -512,17 +507,14 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                               setForm({ ...form, divisions_json: next });
                             }}
                             aria-label={`Division ${idx + 1} color`}
-                            className="h-9 w-11 cursor-pointer rounded border border-[#232732] bg-[#111318] p-0.5"
+                            className="h-9 w-11 cursor-pointer rounded-[2px] border border-[#2c2b28] bg-[#141412] p-0.5"
                           />
-                          <span
-                            className="inline-flex items-center gap-1.5 rounded-full border bg-[#111318] px-2.5 py-0.5 font-mono text-[10px] text-[#f3f4f6]"
-                            style={{ borderColor: `${safeHex}66` }}
-                          >
+                          <span className="inline-flex min-w-[76px] items-center gap-1.5 text-xs text-[#ece8df]">
                             <span
-                              className="h-1.5 w-1.5 rounded-full"
+                              className="h-2 w-2 shrink-0 rounded-[1px]"
                               style={{ backgroundColor: safeHex }}
                             />
-                            <span>{div.name.trim() || "Preview"}</span>
+                            <span className="truncate">{div.name.trim() || "Preview"}</span>
                           </span>
                         </div>
 
@@ -548,14 +540,14 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                                 setForm({ ...form, divisions_json: next });
                                 setConfirmDeleteIdx(null);
                               }}
-                              className="min-h-[40px] rounded-md border border-[#b43b40] bg-[#b43b40] px-2.5 py-1 text-[11px] font-semibold text-[#f3f4f6] hover:bg-[#c5444a] sm:min-h-0"
+                              className="dossier-btn-danger min-h-[40px] px-2.5 py-1 text-xs sm:min-h-[32px]"
                             >
                               Remove
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteIdx(null)}
-                              className="min-h-[40px] rounded-md border border-[#232732] px-2 py-1 text-[11px] text-[#9aa3b2] hover:text-[#f3f4f6] sm:min-h-0"
+                              className="min-h-[40px] rounded-[2px] border border-[#2c2b28] px-2 py-1 text-xs text-[#b4afa3] hover:border-[#45433e] hover:text-[#ece8df] sm:min-h-[32px]"
                             >
                               Cancel
                             </button>
@@ -565,13 +557,13 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                             type="button"
                             onClick={() => setConfirmDeleteIdx(idx)}
                             aria-label={`Remove division ${div.name || idx + 1}`}
-                            className="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-[#232732] p-2 text-[#858e9e] hover:border-[#d94f56]/40 hover:bg-[#d94f56]/10 hover:text-[#e6787d] sm:min-h-0"
+                            className="inline-flex min-h-[40px] items-center justify-center rounded-[2px] border border-[#2c2b28] p-2 text-[#8f8a7f] transition-colors hover:border-[#9e3535] hover:text-[#d46a6a] sm:min-h-[34px]"
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                         )}
                       </div>
-                      {divErr ? <p className="text-xs text-[#e6787d]">{divErr}</p> : null}
+                      {divErr ? <p className="text-xs text-[#d46a6a]">{divErr}</p> : null}
                     </div>
                   );
                 })}
@@ -580,26 +572,19 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
           </section>
 
           {/* Rules & Acknowledgments */}
-          <section className="dossier-card space-y-4 p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <section className="space-y-4 py-8">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold text-[#f3f4f6]">
-                  Faction Rules (
-                  <code className="rounded border border-[#232732] bg-[#171a21] px-1.5 py-0.5 font-mono text-xs text-[#f3f4f6]">
-                    /rules
-                  </code>
-                  )
+                <h2 className="font-display text-xl font-semibold text-[#ece8df]">
+                  Faction Rules (<code className="dossier-code-chip font-mono text-xs">/rules</code>)
                 </h2>
-                <p className="mt-0.5 text-xs text-[#9aa3b2]">
-                  Bump the version (e.g.,{" "}
-                  <code className="rounded border border-[#232732] bg-[#171a21] px-1.5 py-0.5 font-mono text-[11px] text-[#f3f4f6]">
-                    v1.1
-                  </code>
-                  ) whenever you want members to re-acknowledge.
+                <p className="mt-0.5 text-xs text-[#8f8a7f]">
+                  Bump the version (e.g., <code className="dossier-code-chip">v1.1</code>) whenever
+                  you want members to re-acknowledge.
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <label htmlFor="settings-rules-version" className="text-xs text-[#858e9e]">
+                <label htmlFor="settings-rules-version" className="text-xs text-[#8f8a7f]">
                   Version
                 </label>
                 <input
@@ -626,25 +611,29 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
             />
           </section>
 
-          <button
-            type="submit"
-            disabled={saving || hasValidationErrors}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-5 py-2.5 text-sm font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            <span>Save Settings</span>
-          </button>
+          <div className="pt-6">
+            <button
+              type="submit"
+              disabled={saving || hasValidationErrors}
+              className="dossier-btn-primary min-h-[44px] px-5 py-2.5 text-sm"
+            >
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+              <span>Save Settings</span>
+            </button>
+          </div>
         </form>
       )}
 
       {/* Sticky Unsaved Changes Bar */}
       {isDirty && form ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#343b4a] bg-[#111318]/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#45433e] bg-[#181816]/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs text-[#f3f4f6]">
-              <span className="h-2 w-2 rounded-full bg-[#d99a2b]" aria-hidden="true" />
+            <div className="flex items-center gap-2 text-xs text-[#ece8df]">
+              <span className="h-2 w-2 rounded-[1px] bg-[#c4a35a]" aria-hidden="true" />
               <span className="font-medium">
-                {hasValidationErrors ? "Fix validation errors before saving" : "You have unsaved changes"}
+                {hasValidationErrors
+                  ? "Fix validation errors before saving"
+                  : "You have unsaved changes"}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -656,18 +645,17 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                   setConfirmDeleteIdx(null);
                   setError(null);
                 }}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#232732] bg-[#171a21] px-3.5 py-1.5 text-xs font-medium text-[#9aa3b2] hover:text-[#f3f4f6] disabled:opacity-50"
+                className="inline-flex min-h-[40px] items-center rounded-[2px] border border-[#2c2b28] bg-transparent px-3.5 py-1.5 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Discard</span>
+                Discard
               </button>
               <button
                 type="button"
                 disabled={saving || hasValidationErrors}
                 onClick={() => void handleSave()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#343b4a] bg-[#f3f4f6] px-4 py-1.5 text-xs font-semibold text-[#0a0b0e] hover:bg-[#e5e7eb] disabled:cursor-not-allowed disabled:opacity-50"
+                className="dossier-btn-primary min-h-[40px] px-4 py-1.5 text-xs"
               >
-                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
                 <span>Save Settings</span>
               </button>
             </div>
