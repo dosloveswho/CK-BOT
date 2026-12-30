@@ -43,6 +43,7 @@ function formatAuditActionLabel(action: string): string {
     ROSTER_DIVISION_RESYNC: "Division Roles Synced",
     ROSTER_BULK: "Bulk Role Update",
     ROSTER_SYNC: "Forced Discord Sync",
+    ROSTER_MIRROR_PULL: "Roles & Nicks Pulled",
     ROSTER_EXPORT_JSON: "Saved Roles Exported",
     MEMBER_STRIKE: "Strike Issued",
     MEMBER_WARNING: "Warning Issued",

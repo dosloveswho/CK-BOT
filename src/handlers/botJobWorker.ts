@@ -20,7 +20,7 @@ import { AnnouncementKind, ApplicationRow, BotJobRow } from "../types";
 import { buildLogEmbed, COLORS, EMBED_LIMITS, formatAgreementVersion, formatStatusBadge } from "../utils/embeds";
 import { logError, logInfo, logWarn, postToLogChannel } from "../utils/logger";
 import { handleMemberCacheUpdate, syncGuildMembersCache } from "./memberRosterSync";
-import { buildPrimaryRoleRefs, mirrorRoleChanges } from "./mirrorRoleSync";
+import { buildPrimaryRoleRefs, mirrorRoleChanges, pullSyncFromMirrorToPrimary } from "./mirrorRoleSync";
 import { syncGuildRolesCache } from "./roleCacheSync";
 import { escapeMarkdownAndLinks, normalizeInput, sanitizeChannelNameFragment, truncateSafe } from "../utils/sanitize";
 
@@ -782,6 +782,23 @@ async function handleDirectCkSync(client: Client, job: BotJobRow): Promise<void>
 }
 
 async function handleForceRosterSync(client: Client, job: BotJobRow): Promise<void> {
+  const payload = job.payload ?? {};
+  const mode = getString(payload.mode);
+
+  if (mode === "mirror_pull") {
+    const syncNicknames = payload.sync_nicknames !== false;
+    const summary = await pullSyncFromMirrorToPrimary(client, { syncNicknames });
+    const guild = await client.guilds.fetch(config.DISCORD_GUILD_ID);
+    await syncGuildRolesCache(guild);
+    await syncGuildMembersCache(guild);
+    const note =
+      summary.errors > 0
+        ? `Synced (${summary.rolesUpdated} ranks, ${summary.divisionsUpdated} divisions, ${summary.nicknamesUpdated} nicks; ${summary.errors} skipped/failed).`
+        : null;
+    await BotJobsRepo.complete(job.id, { last_error: note });
+    return;
+  }
+
   const guild = await client.guilds.fetch(config.DISCORD_GUILD_ID);
   await syncGuildRolesCache(guild);
   await syncGuildMembersCache(guild);

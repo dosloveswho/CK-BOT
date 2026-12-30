@@ -46,4 +46,23 @@ export class PortalExtrasRepo {
       throw formatSupabaseError(`Failed to upsert rules reminder for user ${userId}`, error);
     }
   }
+
+  static async getDivisions(): Promise<
+    Array<{
+      id: string;
+      name: string;
+      color: string;
+      discordRoleId?: string | null;
+      mirrorDiscordRoleId?: string | null;
+    }>
+  > {
+    const { data, error } = await supabase
+      .from("portal_settings")
+      .select("divisions_json")
+      .eq("id", 1)
+      .maybeSingle();
+    if (error) throw formatSupabaseError("Failed to read portal_settings.divisions_json", error);
+    const raw = (data as { divisions_json?: unknown } | null)?.divisions_json;
+    return Array.isArray(raw) ? raw : [];
+  }
 }

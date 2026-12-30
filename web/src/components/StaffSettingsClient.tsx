@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Loader2, Plus, Trash2 } from "lucide-react";
 import type { ApiErrorResponse, DivisionConfig, PortalSettingsRow, SessionUser } from "@/lib/types";
 import { InlineAlert } from "./InlineAlert";
 import { SkeletonList } from "./SkeletonList";
@@ -481,9 +481,18 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
               </p>
             ) : (
               <div className="divide-y divide-[#2c2b28] border-t border-[#2c2b28]">
-                {(form.divisions_json ?? []).map((div, idx) => {
+                {(form.divisions_json ?? []).map((div, idx, arr) => {
                   const divErr = divisionErrors[idx];
                   const safeHex = /^#[0-9a-fA-F]{6}$/.test(div.color) ? div.color : "#c4a35a";
+                  const moveDivision = (delta: -1 | 1) => {
+                    const target = idx + delta;
+                    if (target < 0 || target >= arr.length) return;
+                    const next = [...arr];
+                    const [moved] = next.splice(idx, 1);
+                    next.splice(target, 0, moved);
+                    setConfirmDeleteIdx(null);
+                    setForm({ ...form, divisions_json: next });
+                  };
                   return (
                     <div
                       key={div.id || idx}
@@ -573,14 +582,36 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                             </button>
                           </div>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteIdx(idx)}
-                            aria-label={`Remove division ${div.name || idx + 1}`}
-                            className="inline-flex min-h-[40px] items-center justify-center rounded-[2px] border border-[#2c2b28] p-2 text-[#8f8a7f] transition-colors hover:border-[#9e3535] hover:text-[#d46a6a] sm:min-h-[34px]"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => moveDivision(-1)}
+                              disabled={idx === 0}
+                              title="Move up"
+                              aria-label={`Move ${div.name || `division ${idx + 1}`} up`}
+                              className="inline-flex min-h-[40px] items-center justify-center rounded-[2px] border border-[#2c2b28] p-2 text-[#8f8a7f] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:cursor-not-allowed disabled:opacity-30 sm:min-h-[34px]"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveDivision(1)}
+                              disabled={idx === arr.length - 1}
+                              title="Move down"
+                              aria-label={`Move ${div.name || `division ${idx + 1}`} down`}
+                              className="inline-flex min-h-[40px] items-center justify-center rounded-[2px] border border-[#2c2b28] p-2 text-[#8f8a7f] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:cursor-not-allowed disabled:opacity-30 sm:min-h-[34px]"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteIdx(idx)}
+                              aria-label={`Remove division ${div.name || idx + 1}`}
+                              className="inline-flex min-h-[40px] items-center justify-center rounded-[2px] border border-[#2c2b28] p-2 text-[#8f8a7f] transition-colors hover:border-[#9e3535] hover:text-[#d46a6a] sm:min-h-[34px]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
                         )}
                       </div>
                       {divErr ? <p className="text-xs text-[#d46a6a]">{divErr}</p> : null}

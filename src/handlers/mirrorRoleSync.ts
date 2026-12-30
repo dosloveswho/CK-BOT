@@ -1,5 +1,7 @@
 import { Client, Guild, PermissionFlagsBits, Role } from "discord.js";
 import { config } from "../config";
+import { GuildMembersRepo } from "../db/guildMembersRepo";
+import { PortalExtrasRepo } from "../db/portalExtrasRepo";
 import { logInfo, logWarn } from "../utils/logger";
 
 function getDiscordErrorCode(err: unknown): number | undefined {
@@ -210,4 +212,257 @@ export function buildPrimaryRoleRefs(guild: Guild, roleIds: readonly string[]): 
     roleId,
     roleName: guild.roles.cache.get(roleId)?.name ?? null,
   }));
+}
+
+export interface MirrorPullSummary {
+  matchedMembers: number;
+  rolesUpdated: number;
+  divisionsUpdated: number;
+  nicknamesUpdated: number;
+  errors: number;
+}
+
+const DISCORD_NICKNAME_MAX = 32;
+
+/**
+ * Pulls rank roles (APPROVED_ROLE_IDS), division roles/assignments, and non-empty
+ * server nicknames from MIRROR_GUILD_ID onto DISCORD_GUILD_ID for members present
+ * in both servers. Never touches DISPLAY_ONLY_ROLE_IDS and never strips roles from
+ * members who aren't in the secondary server.
+ */
+export async function pullSyncFromMirrorToPrimary(
+  client: Client,
+  options?: { syncNicknames?: boolean },
+): Promise<MirrorPullSummary> {
+  const summary: MirrorPullSummary = {
+    matchedMembers: 0,
+    rolesUpdated: 0,
+    divisionsUpdated: 0,
+    nicknamesUpdated: 0,
+    errors: 0,
+  };
+
+  const mirrorGuildId = getActiveMirrorGuildId();
+  if (!mirrorGuildId) {
+    logWarn("Mirror pull sync requested, but MIRROR_GUILD_ID is unset or matches DISCORD_GUILD_ID");
+    return summary;
+  }
+
+  const syncNicknames = options?.syncNicknames !== false;
+  const primaryGuild = await client.guilds.fetch(config.DISCORD_GUILD_ID);
+  const mirrorGuild = await client.guilds.fetch(mirrorGuildId);
+
+  const [primaryBot, , , primaryMembers, mirrorMembers, divisions] = await Promise.all([
+    primaryGuild.members.fetchMe(),
+    primaryGuild.roles.fetch(),
+    mirrorGuild.roles.fetch(),
+    primaryGuild.members.fetch(),
+    mirrorGuild.members.fetch(),
+    PortalExtrasRepo.getDivisions().catch(() => []),
+  ]);
+
+  const canManageRoles = primaryBot.permissions.has(PermissionFlagsBits.ManageRoles);
+  const canManageNicks = primaryBot.permissions.has(PermissionFlagsBits.ManageNicknames);
+  const protectedSet = new Set([...config.APPROVED_ROLE_IDS, ...config.DISPLAY_ONLY_ROLE_IDS]);
+
+  // 1. Build reverse map: mirrorRoleId -> { primaryRole, position } for APPROVED_ROLE_IDS only.
+  const rankByMirrorRoleId = new Map<string, { primaryRole: Role; position: number }>();
+  for (const primaryRoleId of config.APPROVED_ROLE_IDS) {
+    const primaryRole = primaryGuild.roles.cache.get(primaryRoleId);
+    if (!primaryRole || primaryRole.id === primaryGuild.id || primaryRole.managed) continue;
+
+    const explicitMirrorId = config.MIRROR_ROLE_MAP[primaryRoleId];
+    let mirrorRole: Role | null = null;
+    if (explicitMirrorId) {
+      const candidate = mirrorGuild.roles.cache.get(explicitMirrorId) ?? null;
+      if (candidate && candidate.id !== mirrorGuild.id && !candidate.managed) {
+        mirrorRole = candidate;
+      }
+    }
+    if (!mirrorRole) {
+      const targetName = primaryRole.name.trim().toLowerCase();
+      const matches = Array.from(mirrorGuild.roles.cache.values()).filter(
+        (r) => r.id !== mirrorGuild.id && !r.managed && r.name.trim().toLowerCase() === targetName,
+      );
+      if (matches.length === 1) mirrorRole = matches[0];
+    }
+    if (mirrorRole) {
+      rankByMirrorRoleId.set(mirrorRole.id, { primaryRole, position: primaryRole.position });
+    }
+  }
+
+  // 2. Build reverse map: mirrorRoleId -> division config (excludes protected rank/display roles).
+  const divByMirrorRoleId = new Map<
+    string,
+    { name: string; primaryRoleId: string | null }
+  >();
+  const allPrimaryDivRoleIds = new Set<string>();
+  for (const div of divisions) {
+    const name = typeof div.name === "string" ? div.name.trim() : "";
+    if (!name) continue;
+    const rawPrimary = div.discordRoleId?.trim() || null;
+    const safePrimary =
+      rawPrimary && !protectedSet.has(rawPrimary) ? rawPrimary : null;
+    if (safePrimary) allPrimaryDivRoleIds.add(safePrimary);
+
+    let mirrorRole: Role | null = null;
+    const explicitSettingId = div.mirrorDiscordRoleId?.trim() || null;
+    const explicitMapId = safePrimary ? config.MIRROR_ROLE_MAP[safePrimary] : undefined;
+    const explicitId = explicitSettingId || explicitMapId;
+    if (explicitId) {
+      const candidate = mirrorGuild.roles.cache.get(explicitId) ?? null;
+      if (candidate && candidate.id !== mirrorGuild.id && !candidate.managed) {
+        mirrorRole = candidate;
+      }
+    }
+    if (!mirrorRole) {
+      const targetName = name.toLowerCase();
+      const matches = Array.from(mirrorGuild.roles.cache.values()).filter(
+        (r) => r.id !== mirrorGuild.id && !r.managed && r.name.trim().toLowerCase() === targetName,
+      );
+      if (matches.length === 1) mirrorRole = matches[0];
+    }
+    if (mirrorRole) {
+      divByMirrorRoleId.set(mirrorRole.id, { name, primaryRoleId: safePrimary });
+    }
+  }
+
+  for (const mirrorMember of mirrorMembers.values()) {
+    if (mirrorMember.user.bot) continue;
+    const primaryMember = primaryMembers.get(mirrorMember.id);
+    if (!primaryMember || primaryMember.user.bot) continue;
+    summary.matchedMembers += 1;
+
+    // A. Rank role sync (highest matching APPROVED_ROLE_IDS role on secondary).
+    if (canManageRoles) {
+      let bestRank: { primaryRole: Role; position: number } | null = null;
+      for (const mirrorRoleId of mirrorMember.roles.cache.keys()) {
+        const entry = rankByMirrorRoleId.get(mirrorRoleId);
+        if (entry && (!bestRank || entry.position > bestRank.position)) {
+          bestRank = entry;
+        }
+      }
+
+      if (bestRank) {
+        let changedRank = false;
+        const targetPrimaryRole = bestRank.primaryRole;
+        for (const existingId of config.APPROVED_ROLE_IDS) {
+          if (existingId === targetPrimaryRole.id) continue;
+          if (!primaryMember.roles.cache.has(existingId)) continue;
+          const oldRole = primaryGuild.roles.cache.get(existingId);
+          if (oldRole && !oldRole.editable) continue;
+          try {
+            await primaryMember.roles.remove(existingId, "Rank sync");
+            changedRank = true;
+          } catch (err) {
+            summary.errors += 1;
+            logWarn("Pull sync failed to remove old rank role on primary", {
+              userId: mirrorMember.id,
+              code: getDiscordErrorCode(err),
+            });
+          }
+        }
+        if (!primaryMember.roles.cache.has(targetPrimaryRole.id) && targetPrimaryRole.editable) {
+          try {
+            await primaryMember.roles.add(targetPrimaryRole.id, "Rank sync");
+            changedRank = true;
+          } catch (err) {
+            summary.errors += 1;
+            logWarn("Pull sync failed to add rank role on primary", {
+              userId: mirrorMember.id,
+              roleName: targetPrimaryRole.name,
+              code: getDiscordErrorCode(err),
+            });
+          }
+        }
+        if (changedRank) summary.rolesUpdated += 1;
+      }
+
+      // B. Division role + DB sync (first matching division on secondary).
+      let matchedDiv: { name: string; primaryRoleId: string | null } | null = null;
+      for (const mirrorRoleId of mirrorMember.roles.cache.keys()) {
+        const entry = divByMirrorRoleId.get(mirrorRoleId);
+        if (entry) {
+          matchedDiv = entry;
+          break;
+        }
+      }
+
+      if (matchedDiv) {
+        let changedDiv = false;
+        for (const oldDivId of allPrimaryDivRoleIds) {
+          if (oldDivId === matchedDiv.primaryRoleId) continue;
+          if (!primaryMember.roles.cache.has(oldDivId)) continue;
+          const oldRole = primaryGuild.roles.cache.get(oldDivId);
+          if (oldRole && !oldRole.editable) continue;
+          try {
+            await primaryMember.roles.remove(oldDivId, "Division sync");
+            changedDiv = true;
+          } catch (err) {
+            summary.errors += 1;
+            logWarn("Pull sync failed to remove old division role on primary", {
+              userId: mirrorMember.id,
+              code: getDiscordErrorCode(err),
+            });
+          }
+        }
+        if (matchedDiv.primaryRoleId && !primaryMember.roles.cache.has(matchedDiv.primaryRoleId)) {
+          const targetDivRole = primaryGuild.roles.cache.get(matchedDiv.primaryRoleId);
+          if (targetDivRole && targetDivRole.editable) {
+            try {
+              await primaryMember.roles.add(matchedDiv.primaryRoleId, "Division sync");
+              changedDiv = true;
+            } catch (err) {
+              summary.errors += 1;
+              logWarn("Pull sync failed to add division role on primary", {
+                userId: mirrorMember.id,
+                divisionName: matchedDiv.name,
+                code: getDiscordErrorCode(err),
+              });
+            }
+          }
+        }
+        try {
+          await GuildMembersRepo.setDivision(mirrorMember.id, matchedDiv.name);
+        } catch (err) {
+          summary.errors += 1;
+          logWarn("Pull sync failed to save division to DB", {
+            userId: mirrorMember.id,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+        if (changedDiv) summary.divisionsUpdated += 1;
+      }
+    }
+
+    // C. Nickname sync (only when secondary has a non-empty nickname; never wipes to blank).
+    if (syncNicknames && canManageNicks && primaryMember.manageable) {
+      const targetNick = mirrorMember.nickname?.trim().slice(0, DISCORD_NICKNAME_MAX).trim() || null;
+      const currentNick = primaryMember.nickname?.trim() || null;
+      if (targetNick && targetNick !== currentNick) {
+        try {
+          await primaryMember.setNickname(targetNick, "Nickname sync");
+          summary.nicknamesUpdated += 1;
+        } catch (err) {
+          summary.errors += 1;
+          logWarn("Pull sync failed to update nickname on primary", {
+            userId: mirrorMember.id,
+            code: getDiscordErrorCode(err),
+          });
+        }
+      }
+    }
+  }
+
+  logInfo("Completed pull sync from secondary guild to primary", {
+    matchedMembers: summary.matchedMembers,
+    rolesUpdated: summary.rolesUpdated,
+    divisionsUpdated: summary.divisionsUpdated,
+    nicknamesUpdated: summary.nicknamesUpdated,
+    errors: summary.errors,
+    mappedRanks: rankByMirrorRoleId.size,
+    mappedDivisions: divByMirrorRoleId.size,
+  });
+
+  return summary;
 }

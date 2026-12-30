@@ -28,6 +28,14 @@ export class GuildMembersRepo {
     if (error) throw formatSupabaseError(`Failed to delete guild member ${userId} from cache`, error);
   }
 
+  static async setDivision(userId: string, division: string | null): Promise<void> {
+    const { error } = await supabase
+      .from("guild_members_cache")
+      .update({ division })
+      .eq("user_id", userId);
+    if (error) throw formatSupabaseError(`Failed to update division for ${userId}`, error);
+  }
+
   static async pruneMissingMembers(validUserIds: string[]): Promise<void> {
     const validSet = new Set(validUserIds);
     const { data, error } = await supabase.from("guild_members_cache").select("user_id");
