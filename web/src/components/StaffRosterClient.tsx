@@ -59,6 +59,7 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
   const [loading, setLoading] = useState(Boolean(initialUser));
   const [refreshing, setRefreshing] = useState(false);
   const [syncingDiscord, setSyncingDiscord] = useState(false);
+  const [exportingBackup, setExportingBackup] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState<string | null>(null);
 
@@ -403,6 +404,47 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
     showToast(`Exported ${list.length} member(s) to JSON.`, "success");
   };
 
+  const handleExportBackup = async () => {
+    if (exportingBackup) return;
+    setExportingBackup(true);
+    try {
+      const res = await fetch("/api/staff/roster/export", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (res.status === 401) {
+        setUser(null);
+        return;
+      }
+      if (!res.ok) {
+        const p = (await res.json().catch(() => null)) as ApiErrorResponse | null;
+        showToast(p?.error || "Failed to export saved roles backup.", "error");
+        return;
+      }
+      const truncated = res.headers.get("x-truncated") === "true";
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const stamp = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `saved-roles-backup-${stamp}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showToast(
+        truncated
+          ? "Saved roles backup downloaded (capped at 10,000 members)."
+          : "Saved roles backup JSON downloaded.",
+        truncated ? "info" : "success",
+      );
+    } catch {
+      showToast("Network error while exporting saved roles backup.", "error");
+    } finally {
+      if (mountedRef.current) setExportingBackup(false);
+    }
+  };
+
   const handleSetDivision = async (member: RosterMemberItem, newDivision: string) => {
     if (divisionBusyByUser[member.user_id]) return;
     setDivisionBusyByUser((prev) => ({ ...prev, [member.user_id]: true }));
@@ -487,6 +529,21 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Export All</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleExportBackup()}
+              disabled={exportingBackup || loading}
+              title="Download full JSON backup of saved roles, divisions, members, and bulk restore entries"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
+            >
+              {exportingBackup ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{exportingBackup ? "Exporting…" : "Export Backup"}</span>
             </button>
 
             <button
