@@ -81,6 +81,9 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
   const [ckSubmitting, setCkSubmitting] = useState(false);
   const [disciplineTarget, setDisciplineTarget] = useState<RosterMemberItem | null>(null);
 
+  const [openMenu, setOpenMenu] = useState<null | "sync" | "export">(null);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
+
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -88,6 +91,26 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
       mountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(event.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenMenu(null);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openMenu]);
 
   // Hydrate filters from URL search params.
   useEffect(() => {
@@ -617,104 +640,208 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
             Roster
           </h1>
 
-          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-            <button
-              type="button"
-              onClick={() => void handleForceSync()}
-              disabled={syncingDiscord || loading}
-              className="dossier-btn-primary min-h-[44px] w-full px-3.5 py-2 text-xs sm:min-h-[36px] sm:w-auto"
-            >
-              {syncingDiscord ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : null}
-              <span>{syncingDiscord ? "Syncing…" : "Force Sync Discord"}</span>
-            </button>
-
-            {divisions.length > 0 ? (
+          <div
+            ref={menuContainerRef}
+            className="grid grid-cols-3 gap-2 sm:flex sm:shrink-0 sm:items-center"
+          >
+            <div className="relative">
               <button
                 type="button"
-                onClick={() => void handleSyncDivisions()}
-                disabled={syncingDivisions || loading}
-                title="Re-push saved division roles to Discord for all assigned members"
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === "sync"}
+                onClick={() => setOpenMenu((cur) => (cur === "sync" ? null : "sync"))}
+                disabled={syncingDiscord || syncingDivisions || syncingMirrorPull || loading}
+                className="dossier-btn-primary min-h-[42px] w-full whitespace-nowrap px-3 py-2 text-xs sm:min-h-[36px] sm:w-auto sm:px-3.5"
               >
-                {syncingDivisions ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                {syncingDiscord || syncingDivisions || syncingMirrorPull ? (
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
                 ) : null}
-                <span>{syncingDivisions ? "Queueing…" : "Sync Divisions"}</span>
+                <span>
+                  {syncingDiscord || syncingDivisions || syncingMirrorPull ? "Syncing…" : "Sync"}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                    openMenu === "sync" ? "rotate-180" : ""
+                  }`}
+                  aria-hidden="true"
+                />
               </button>
-            ) : null}
 
-            <button
-              type="button"
-              onClick={() => void handleMirrorPullSync()}
-              disabled={syncingMirrorPull || loading}
-              title="Sync roles, divisions, and nicknames to Discord and portal"
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
-            >
-              {syncingMirrorPull ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              {openMenu === "sync" ? (
+                <div
+                  role="menu"
+                  aria-label="Sync actions"
+                  className="absolute left-0 top-full z-30 mt-1.5 w-[240px] max-w-[calc(100vw-2rem)] divide-y divide-[#2c2b28] rounded-[2px] border border-[#2c2b28] bg-[#181816] sm:left-auto sm:right-0"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      void handleForceSync();
+                    }}
+                    disabled={syncingDiscord || loading}
+                    className="flex w-full flex-col items-start gap-0.5 px-3 py-2.5 text-left transition-colors hover:bg-[#1e1e1b] disabled:opacity-50"
+                  >
+                    <span className="text-xs font-medium text-[#ece8df]">Force Sync Discord</span>
+                    <span className="text-[11px] text-[#8f8a7f]">
+                      Refresh roster cache from Discord
+                    </span>
+                  </button>
+
+                  {divisions.length > 0 ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        void handleSyncDivisions();
+                      }}
+                      disabled={syncingDivisions || loading}
+                      className="flex w-full flex-col items-start gap-0.5 px-3 py-2.5 text-left transition-colors hover:bg-[#1e1e1b] disabled:opacity-50"
+                    >
+                      <span className="text-xs font-medium text-[#ece8df]">Sync Divisions</span>
+                      <span className="text-[11px] text-[#8f8a7f]">
+                        Re-push saved division roles
+                      </span>
+                    </button>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      void handleMirrorPullSync();
+                    }}
+                    disabled={syncingMirrorPull || loading}
+                    className="flex w-full flex-col items-start gap-0.5 px-3 py-2.5 text-left transition-colors hover:bg-[#1e1e1b] disabled:opacity-50"
+                  >
+                    <span className="text-xs font-medium text-[#ece8df]">Sync Roles &amp; Nicks</span>
+                    <span className="text-[11px] text-[#8f8a7f]">
+                      Sync roles, divisions &amp; nicknames
+                    </span>
+                  </button>
+                </div>
               ) : null}
-              <span>{syncingMirrorPull ? "Syncing…" : "Sync Roles & Nicks"}</span>
-            </button>
+            </div>
 
-            {hasFilters ? (
+            <div className="relative">
               <button
                 type="button"
-                onClick={() => exportRosterJson(filteredMembers, "filtered")}
-                disabled={filteredMembers.length === 0}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === "export"}
+                onClick={() => setOpenMenu((cur) => (cur === "export" ? null : "export"))}
+                disabled={exportingBackup || loading}
+                className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-2 text-xs font-medium text-[#ece8df] transition-colors hover:border-[#45433e] hover:bg-[#1e1e1b] disabled:opacity-50 sm:min-h-[36px] sm:w-auto sm:px-3.5"
               >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Export Filtered ({filteredMembers.length})</span>
+                {exportingBackup ? (
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Download className="h-3.5 w-3.5 shrink-0 text-[#b4afa3]" aria-hidden="true" />
+                )}
+                <span>{exportingBackup ? "Exporting…" : "Export"}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 text-[#8f8a7f] transition-transform ${
+                    openMenu === "export" ? "rotate-180" : ""
+                  }`}
+                  aria-hidden="true"
+                />
               </button>
-            ) : null}
+
+              {openMenu === "export" ? (
+                <div
+                  role="menu"
+                  aria-label="Export actions"
+                  className="absolute left-1/2 top-full z-30 mt-1.5 w-[236px] max-w-[calc(100vw-2rem)] -translate-x-1/2 divide-y divide-[#2c2b28] rounded-[2px] border border-[#2c2b28] bg-[#181816] sm:left-auto sm:right-0 sm:translate-x-0"
+                >
+                  {hasFilters ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        exportRosterJson(filteredMembers, "filtered");
+                      }}
+                      disabled={filteredMembers.length === 0}
+                      className="flex w-full flex-col items-start gap-0.5 px-3 py-2.5 text-left transition-colors hover:bg-[#1e1e1b] disabled:opacity-50"
+                    >
+                      <span className="text-xs font-medium text-[#ece8df]">
+                        Export Filtered ({filteredMembers.length})
+                      </span>
+                      <span className="text-[11px] text-[#8f8a7f]">JSON by character name</span>
+                    </button>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      exportRosterJson(members, "all");
+                    }}
+                    disabled={members.length === 0}
+                    className="flex w-full flex-col items-start gap-0.5 px-3 py-2.5 text-left transition-colors hover:bg-[#1e1e1b] disabled:opacity-50"
+                  >
+                    <span className="text-xs font-medium text-[#ece8df]">Export All (Names)</span>
+                    <span className="text-[11px] text-[#8f8a7f]">
+                      {formatCountLabel(members.length, "member", "members")} by name
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      exportRosterByIdJson(
+                        hasFilters ? filteredMembers : members,
+                        hasFilters ? "filtered-ids" : "ids",
+                      );
+                    }}
+                    disabled={(hasFilters ? filteredMembers.length : members.length) === 0}
+                    className="flex w-full flex-col items-start gap-0.5 px-3 py-2.5 text-left transition-colors hover:bg-[#1e1e1b] disabled:opacity-50"
+                  >
+                    <span className="text-xs font-medium text-[#ece8df]">
+                      {hasFilters ? `Export IDs (${filteredMembers.length})` : "Export IDs"}
+                    </span>
+                    <span className="text-[11px] text-[#8f8a7f]">
+                      User ID + role name ({hasFilters ? filteredMembers.length : members.length})
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      void handleExportBackup();
+                    }}
+                    disabled={exportingBackup || loading}
+                    className="flex w-full flex-col items-start gap-0.5 px-3 py-2.5 text-left transition-colors hover:bg-[#1e1e1b] disabled:opacity-50"
+                  >
+                    <span className="text-xs font-medium text-[#ece8df]">Export Backup (Full)</span>
+                    <span className="text-[11px] text-[#8f8a7f]">
+                      Roles, divisions &amp; restore JSON
+                    </span>
+                  </button>
+                </div>
+              ) : null}
+            </div>
 
             <button
               type="button"
-              onClick={() => exportRosterJson(members, "all")}
-              disabled={members.length === 0}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Export All</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                exportRosterByIdJson(hasFilters ? filteredMembers : members, hasFilters ? "filtered-ids" : "ids")
-              }
-              disabled={(hasFilters ? filteredMembers.length : members.length) === 0}
-              title="Export JSON keyed by Discord userId + role name (works cleanly across servers)"
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{hasFilters ? `Export IDs (${filteredMembers.length})` : "Export IDs"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleExportBackup()}
-              disabled={exportingBackup || loading}
-              title="Download full JSON backup of saved roles, divisions, members, and bulk restore entries"
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
-            >
-              {exportingBackup ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>{exportingBackup ? "Exporting…" : "Export Backup"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void loadRoster(true, true)}
+              onClick={() => {
+                setOpenMenu(null);
+                void loadRoster(true, true);
+              }}
               disabled={refreshing || loading}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
+              className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:bg-[#1e1e1b] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px] sm:w-auto sm:px-3.5"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+              <RefreshCw
+                className={`h-3.5 w-3.5 shrink-0 ${refreshing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
               <span>Refresh</span>
             </button>
           </div>
