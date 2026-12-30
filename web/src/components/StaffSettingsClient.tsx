@@ -113,6 +113,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
     list.forEach((div, idx) => {
       const name = div.name.trim();
       const roleId = (div.discordRoleId ?? "").trim();
+      const mirrorRoleId = (div.mirrorDiscordRoleId ?? "").trim();
       if (!name) {
         map[idx] = "Division name cannot be empty.";
         return;
@@ -124,7 +125,11 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
       }
       seen.set(key, idx);
       if (roleId && !SNOWFLAKE_RE.test(roleId)) {
-        map[idx] = "Discord Role ID must be a 17–20 digit snowflake.";
+        map[idx] = "Primary Role ID must be a 17–20 digit snowflake.";
+        return;
+      }
+      if (mirrorRoleId && !SNOWFLAKE_RE.test(mirrorRoleId)) {
+        map[idx] = "Secondary Role ID must be a 17–20 digit snowflake.";
       }
     });
     return map;
@@ -158,6 +163,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
         name: d.name.trim(),
         color: d.color.trim() || "#c4a35a",
         discordRoleId: d.discordRoleId?.trim() || null,
+        mirrorDiscordRoleId: d.mirrorDiscordRoleId?.trim() || null,
       }));
 
       const res = await fetch("/api/staff/settings", {
@@ -438,7 +444,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                   Divisions / Squads
                 </h2>
                 <p className="mt-0.5 text-xs text-[#8f8a7f]">
-                  Create squads for your roster. Discord Role ID is optional (if set, the bot syncs it automatically).
+                  Create squads for your roster. Primary and Secondary Role IDs are optional — leave blank to track on the website only.
                 </p>
               </div>
               <button
@@ -457,6 +463,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                         name: "",
                         color: "#c4a35a",
                         discordRoleId: null,
+                        mirrorDiscordRoleId: null,
                       },
                     ],
                   });
@@ -482,7 +489,7 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                       key={div.id || idx}
                       className={`space-y-2 py-3.5 ${divErr ? "border-l-2 border-[#9e3535] pl-3" : ""}`}
                     >
-                      <div className="grid gap-2.5 sm:grid-cols-[1fr_auto_1fr_auto] sm:items-center">
+                      <div className="grid gap-2.5 sm:grid-cols-[1fr_auto_1fr_1fr_auto] sm:items-center">
                         <input
                           type="text"
                           value={div.name}
@@ -526,8 +533,21 @@ export function StaffSettingsClient({ initialUser }: { initialUser: SessionUser 
                             next[idx] = { ...div, discordRoleId: e.target.value || null };
                             setForm({ ...form, divisions_json: next });
                           }}
-                          placeholder="Discord Role ID (optional)"
-                          aria-label={`Division ${idx + 1} Discord Role ID`}
+                          placeholder="Primary Role ID (optional)"
+                          aria-label={`Division ${idx + 1} Primary Discord Role ID`}
+                          className="dossier-input min-h-[44px] py-1.5 font-mono text-base sm:min-h-0 sm:text-xs"
+                        />
+
+                        <input
+                          type="text"
+                          value={div.mirrorDiscordRoleId ?? ""}
+                          onChange={(e) => {
+                            const next = [...(form.divisions_json ?? [])];
+                            next[idx] = { ...div, mirrorDiscordRoleId: e.target.value || null };
+                            setForm({ ...form, divisions_json: next });
+                          }}
+                          placeholder="Secondary Role ID (optional)"
+                          aria-label={`Division ${idx + 1} Secondary Discord Role ID`}
                           className="dossier-input min-h-[44px] py-1.5 font-mono text-base sm:min-h-0 sm:text-xs"
                         />
 

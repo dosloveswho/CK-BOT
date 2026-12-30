@@ -404,6 +404,27 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
     showToast(`Exported ${list.length} member(s) to JSON.`, "success");
   };
 
+  const exportRosterByIdJson = (list: RosterMemberItem[], suffix: string) => {
+    // Uses Discord userId + role name (no name, no roleId) so it re-imports cleanly across servers.
+    const payload = list.map((m) => ({
+      userId: m.user_id,
+      role: m.highest_role_name || "",
+      ...(m.division ? { division: m.division } : {}),
+      reason: "Sync",
+    }));
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `faction-roster-${suffix}-${stamp}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${list.length} member(s) by User ID.`, "success");
+  };
+
   const handleExportBackup = async () => {
     if (exportingBackup) return;
     setExportingBackup(true);
@@ -529,6 +550,19 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Export All</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                exportRosterByIdJson(hasFilters ? filteredMembers : members, hasFilters ? "filtered-ids" : "ids")
+              }
+              disabled={(hasFilters ? filteredMembers.length : members.length) === 0}
+              title="Export JSON keyed by Discord userId + role name (works cleanly across servers)"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{hasFilters ? `Export IDs (${filteredMembers.length})` : "Export IDs"}</span>
             </button>
 
             <button

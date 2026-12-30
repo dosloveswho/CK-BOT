@@ -324,6 +324,7 @@ export interface DivisionConfig {
   name: string;
   color: string;
   discordRoleId?: string | null;
+  mirrorDiscordRoleId?: string | null;
 }
 
 export type MemberRecordType = "STRIKE" | "WARNING" | "COMMENDATION";

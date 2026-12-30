@@ -40,6 +40,7 @@ export async function POST(
     const trimmed = division?.trim() || "";
     let newDivisionName: string | null = null;
     let newDivisionRoleId: string | null = null;
+    let newMirrorDivisionRoleId: string | null = null;
 
     if (trimmed.length > 0) {
       const matched = configuredDivisions.find(
@@ -52,6 +53,7 @@ export async function POST(
       }
       newDivisionName = matched.name;
       newDivisionRoleId = matched.discordRoleId?.trim() || null;
+      newMirrorDivisionRoleId = matched.mirrorDiscordRoleId?.trim() || null;
     }
 
     const supabase = getSupabaseAdmin();
@@ -98,8 +100,26 @@ export async function POST(
       ),
     );
 
+    const safeMirrorNewRoleId =
+      newMirrorDivisionRoleId && SNOWFLAKE_RE.test(newMirrorDivisionRoleId)
+        ? newMirrorDivisionRoleId
+        : null;
+    const mirrorRemoveRoleIds = Array.from(
+      new Set(
+        configuredDivisions
+          .map((d) => d.mirrorDiscordRoleId?.trim() || "")
+          .filter((id) => id.length > 0 && SNOWFLAKE_RE.test(id) && id !== safeMirrorNewRoleId),
+      ),
+    );
+
     let jobId: string | null = null;
-    if (prevDivision !== newDivisionName && (safeNewRoleId !== null || removeRoleIds.length > 0)) {
+    if (
+      prevDivision !== newDivisionName &&
+      (safeNewRoleId !== null ||
+        removeRoleIds.length > 0 ||
+        safeMirrorNewRoleId !== null ||
+        mirrorRemoveRoleIds.length > 0)
+    ) {
       const { data: job, error: jobErr } = await supabase
         .from("bot_jobs")
         .insert({
@@ -113,6 +133,8 @@ export async function POST(
             division_name: newDivisionName ?? "None",
             new_role_id: safeNewRoleId,
             remove_role_ids: removeRoleIds,
+            mirror_new_role_id: safeMirrorNewRoleId,
+            mirror_remove_role_ids: mirrorRemoveRoleIds,
             staff_id: session.userId,
             staff_username: session.username,
           },

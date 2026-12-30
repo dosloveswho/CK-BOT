@@ -216,6 +216,17 @@ export async function POST(request: Request) {
         throw new Error(`BULK_DIVISION_UPDATE_FAILED:${firstErr.code ?? "unknown"}`);
       }
 
+      const allMirrorDivRoleIds = Array.from(
+        new Set(
+          configuredDivisions
+            .map((d) => d.mirrorDiscordRoleId?.trim() || "")
+            .filter((id) => id.length > 0 && SNOWFLAKE_RE.test(id)),
+        ),
+      );
+      const mirrorRoleByDivName = new Map(
+        configuredDivisions.map((d) => [d.name, d.mirrorDiscordRoleId?.trim() || null]),
+      );
+
       for (const row of divisionUpdateRows) {
         const safeNewRoleId =
           row.targetDivisionRoleId &&
@@ -224,7 +235,17 @@ export async function POST(request: Request) {
             ? row.targetDivisionRoleId
             : null;
         const removeRoleIds = allDivRoleIds.filter((id) => id !== safeNewRoleId);
-        if (safeNewRoleId !== null || removeRoleIds.length > 0) {
+        const rawMirrorNew = row.targetDivision ? (mirrorRoleByDivName.get(row.targetDivision) ?? null) : null;
+        const safeMirrorNewRoleId =
+          rawMirrorNew && SNOWFLAKE_RE.test(rawMirrorNew) ? rawMirrorNew : null;
+        const mirrorRemoveRoleIds = allMirrorDivRoleIds.filter((id) => id !== safeMirrorNewRoleId);
+
+        if (
+          safeNewRoleId !== null ||
+          removeRoleIds.length > 0 ||
+          safeMirrorNewRoleId !== null ||
+          mirrorRemoveRoleIds.length > 0
+        ) {
           divJobsToInsert.push({
             application_id: null,
             role_request_id: null,
@@ -236,6 +257,8 @@ export async function POST(request: Request) {
               division_name: row.targetDivision ?? "None",
               new_role_id: safeNewRoleId,
               remove_role_ids: removeRoleIds,
+              mirror_new_role_id: safeMirrorNewRoleId,
+              mirror_remove_role_ids: mirrorRemoveRoleIds,
               staff_id: session.userId,
               staff_username: session.username,
             },

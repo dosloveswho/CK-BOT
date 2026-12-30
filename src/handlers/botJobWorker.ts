@@ -896,15 +896,29 @@ async function handleDivisionRoleSync(client: Client, job: BotJobRow): Promise<v
     }
   }
 
+  const mirrorNewRoleIdRaw = getString(payload.mirror_new_role_id);
+  const mirrorNewRoleId =
+    mirrorNewRoleIdRaw && SNOWFLAKE_RE.test(mirrorNewRoleIdRaw) ? mirrorNewRoleIdRaw : null;
+  const mirrorRemoveRaw = Array.isArray(payload.mirror_remove_role_ids) ? payload.mirror_remove_role_ids : [];
+  const mirrorRemoveExplicit = mirrorRemoveRaw.filter(
+    (id): id is string => typeof id === "string" && SNOWFLAKE_RE.test(id) && id !== mirrorNewRoleId,
+  );
+
   const mirrorDivRemoveIds = removeRoleIds.filter((id) => !protectedSet.has(id));
-  const mirrorDivAdd =
-    newRoleId && SNOWFLAKE_RE.test(newRoleId) && !protectedSet.has(newRoleId)
+  const mirrorRemoveRefs =
+    mirrorRemoveExplicit.length > 0
+      ? mirrorRemoveExplicit.map((id) => ({ roleId: id, roleName: null, mirrorRoleId: id }))
+      : buildPrimaryRoleRefs(member.guild, mirrorDivRemoveIds);
+  const mirrorAddRefs = mirrorNewRoleId
+    ? [{ roleId: newRoleId ?? mirrorNewRoleId, roleName: divisionName, mirrorRoleId: mirrorNewRoleId }]
+    : newRoleId && SNOWFLAKE_RE.test(newRoleId) && !protectedSet.has(newRoleId)
       ? buildPrimaryRoleRefs(member.guild, [newRoleId])
       : [];
+
   await mirrorRoleChanges(client, {
     userId,
-    remove: buildPrimaryRoleRefs(member.guild, mirrorDivRemoveIds),
-    add: mirrorDivAdd,
+    remove: mirrorRemoveRefs,
+    add: mirrorAddRefs,
     reason: `Division set to ${divisionName}`,
   });
 

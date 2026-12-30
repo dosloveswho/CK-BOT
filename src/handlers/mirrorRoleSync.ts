@@ -13,6 +13,7 @@ function getDiscordErrorCode(err: unknown): number | undefined {
 export interface MirrorRoleRef {
   roleId: string;
   roleName: string | null;
+  mirrorRoleId?: string | null;
 }
 
 export interface MirrorRoleChangesInput {
@@ -32,7 +33,7 @@ function resolveMirrorRole(
   mirrorGuild: Guild,
   ref: MirrorRoleRef,
 ): Role | null {
-  const explicitId = config.MIRROR_ROLE_MAP[ref.roleId];
+  const explicitId = ref.mirrorRoleId || config.MIRROR_ROLE_MAP[ref.roleId];
   if (explicitId) {
     const mapped = mirrorGuild.roles.cache.get(explicitId) ?? null;
     if (!mapped || mapped.id === mirrorGuild.id || mapped.managed) {

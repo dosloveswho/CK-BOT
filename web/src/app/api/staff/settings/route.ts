@@ -32,7 +32,13 @@ const divisionSchema = z.object({
     .nullable()
     .optional()
     .transform((v) => (v && v.trim().length > 0 ? v.trim() : null))
-    .refine((v) => v === null || SNOWFLAKE_RE.test(v), "Discord Role ID must be a 17–20 digit snowflake."),
+    .refine((v) => v === null || SNOWFLAKE_RE.test(v), "Primary Role ID must be a 17–20 digit snowflake."),
+  mirrorDiscordRoleId: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((v) => (v && v.trim().length > 0 ? v.trim() : null))
+    .refine((v) => v === null || SNOWFLAKE_RE.test(v), "Secondary Role ID must be a 17–20 digit snowflake."),
 });
 
 const updateSettingsSchema = z.object({
