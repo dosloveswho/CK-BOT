@@ -890,9 +890,25 @@ async function handleDivisionRoleSync(client: Client, job: BotJobRow): Promise<v
   if (newRoleId && SNOWFLAKE_RE.test(newRoleId) && !protectedSet.has(newRoleId)) {
     const role = await member.guild.roles.fetch(newRoleId).catch(() => null);
     if (!role || role.id === member.guild.id || role.managed || !role.editable) {
+      logWarn("Could not assign primary division role", {
+        jobId: job.id,
+        userId,
+        divisionName,
+        newRoleId,
+        found: Boolean(role),
+        managed: role?.managed ?? false,
+        editable: role?.editable ?? false,
+        guildName: member.guild.name,
+      });
       warnings.push(`Could not assign division role (${newRoleId}); check hierarchy/permissions.`);
     } else if (!member.roles.cache.has(newRoleId)) {
       await member.roles.add(newRoleId, `Division set to ${divisionName} via web portal`);
+      logInfo("Assigned primary division role", {
+        jobId: job.id,
+        userId,
+        divisionName,
+        roleName: role.name,
+      });
     }
   }
 

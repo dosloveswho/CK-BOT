@@ -59,6 +59,7 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
   const [loading, setLoading] = useState(Boolean(initialUser));
   const [refreshing, setRefreshing] = useState(false);
   const [syncingDiscord, setSyncingDiscord] = useState(false);
+  const [syncingDivisions, setSyncingDivisions] = useState(false);
   const [exportingBackup, setExportingBackup] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState<string | null>(null);
@@ -466,6 +467,38 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
     }
   };
 
+  const handleSyncDivisions = async () => {
+    if (syncingDivisions) return;
+    setSyncingDivisions(true);
+    try {
+      const res = await fetch("/api/staff/roster/sync-divisions", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      const payload = (await res.json().catch(() => null)) as
+        | { ok?: true; queued?: number; message?: string }
+        | ApiErrorResponse
+        | null;
+      if (!res.ok) {
+        showToast((payload as ApiErrorResponse | null)?.error || "Failed to queue division role sync.", "error");
+        return;
+      }
+      const queued = (payload as { queued?: number }).queued ?? 0;
+      if (queued === 0) {
+        showToast(
+          (payload as { message?: string }).message || "No division role IDs configured to sync.",
+          "info",
+        );
+      } else {
+        showToast(`Queued division role sync for ${queued} member(s).`, "success");
+      }
+    } catch {
+      showToast("Network error while queuing division role sync.", "error");
+    } finally {
+      if (mountedRef.current) setSyncingDivisions(false);
+    }
+  };
+
   const handleSetDivision = async (member: RosterMemberItem, newDivision: string) => {
     if (divisionBusyByUser[member.user_id]) return;
     setDivisionBusyByUser((prev) => ({ ...prev, [member.user_id]: true }));
@@ -529,6 +562,21 @@ export function StaffRosterClient({ initialUser }: { initialUser: SessionUser | 
               ) : null}
               <span>{syncingDiscord ? "Syncing…" : "Force Sync Discord"}</span>
             </button>
+
+            {divisions.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => void handleSyncDivisions()}
+                disabled={syncingDivisions || loading}
+                title="Re-push saved division roles to Discord for all assigned members"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#2c2b28] bg-[#181816] px-3 py-2 text-xs font-medium text-[#b4afa3] transition-colors hover:border-[#45433e] hover:text-[#ece8df] disabled:opacity-50 sm:min-h-[36px] sm:flex-none"
+              >
+                {syncingDivisions ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : null}
+                <span>{syncingDivisions ? "Queueing…" : "Sync Divisions"}</span>
+              </button>
+            ) : null}
 
             {hasFilters ? (
               <button

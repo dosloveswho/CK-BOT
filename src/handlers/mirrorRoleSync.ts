@@ -33,24 +33,37 @@ function resolveMirrorRole(
   mirrorGuild: Guild,
   ref: MirrorRoleRef,
 ): Role | null {
+  const fromSetting = Boolean(ref.mirrorRoleId);
   const explicitId = ref.mirrorRoleId || config.MIRROR_ROLE_MAP[ref.roleId];
   if (explicitId) {
     const mapped = mirrorGuild.roles.cache.get(explicitId) ?? null;
-    if (!mapped || mapped.id === mirrorGuild.id || mapped.managed) {
-      logWarn("Mirror role ID from MIRROR_ROLE_MAP missing or unassignable", {
-        primaryRoleId: ref.roleId,
+    if (!mapped) {
+      logWarn("Explicit mirror role ID not found in secondary server; trying role name fallback", {
+        source: fromSetting ? "secondary_setting" : "MIRROR_ROLE_MAP",
+        mirrorGuildName: mirrorGuild.name,
         mirrorRoleId: explicitId,
+        primaryRoleId: ref.roleId,
+        roleName: ref.roleName,
+      });
+    } else if (mapped.id === mirrorGuild.id || mapped.managed) {
+      logWarn("Explicit mirror role ID is @everyone or bot-managed; trying role name fallback", {
+        source: fromSetting ? "secondary_setting" : "MIRROR_ROLE_MAP",
+        mirrorGuildName: mirrorGuild.name,
+        mirrorRoleId: explicitId,
+        roleName: mapped.name,
+        managed: mapped.managed,
+      });
+    } else if (!mapped.editable) {
+      logWarn("Mirror role is not editable by bot (move bot role higher in secondary server)", {
+        source: fromSetting ? "secondary_setting" : "MIRROR_ROLE_MAP",
+        mirrorGuildName: mirrorGuild.name,
+        mirrorRoleId: explicitId,
+        roleName: mapped.name,
       });
       return null;
+    } else {
+      return mapped;
     }
-    if (!mapped.editable) {
-      logWarn("Mirror role is not editable by bot (check role hierarchy)", {
-        primaryRoleId: ref.roleId,
-        mirrorRoleId: explicitId,
-      });
-      return null;
-    }
-    return mapped;
   }
 
   const targetName = ref.roleName?.trim().toLowerCase();
@@ -63,13 +76,15 @@ function resolveMirrorRole(
   );
   if (matches.length === 0) {
     logWarn("No matching role name found in mirror guild", {
+      mirrorGuildName: mirrorGuild.name,
       primaryRoleId: ref.roleId,
       primaryRoleName: ref.roleName,
     });
     return null;
   }
   if (matches.length > 1) {
-    logWarn("Multiple roles share the same name in mirror guild; configure MIRROR_ROLE_MAP", {
+    logWarn("Multiple roles share the same name in mirror guild; configure Secondary Role ID or MIRROR_ROLE_MAP", {
+      mirrorGuildName: mirrorGuild.name,
       primaryRoleId: ref.roleId,
       primaryRoleName: ref.roleName,
       matchCount: matches.length,
@@ -79,9 +94,11 @@ function resolveMirrorRole(
 
   const found = matches[0];
   if (!found.editable) {
-    logWarn("Matched mirror role is not editable by bot (check role hierarchy)", {
+    logWarn("Matched mirror role is not editable by bot (move bot role higher in secondary server)", {
+      mirrorGuildName: mirrorGuild.name,
       primaryRoleId: ref.roleId,
       primaryRoleName: ref.roleName,
+      mirrorRoleId: found.id,
     });
     return null;
   }
