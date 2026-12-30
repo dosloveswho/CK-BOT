@@ -85,28 +85,47 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
   const [previewRows, setPreviewRows] = useState<BulkPreviewRow[] | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+function extractBulkEntries(parsed: unknown): { entries: unknown[]; fromBackup: boolean } | null {
+  if (Array.isArray(parsed)) {
+    return { entries: parsed, fromBackup: false };
+  }
+  if (
+    parsed &&
+    typeof parsed === "object" &&
+    "bulkSyncEntries" in parsed &&
+    Array.isArray((parsed as { bulkSyncEntries: unknown }).bulkSyncEntries)
+  ) {
+    return {
+      entries: (parsed as { bulkSyncEntries: unknown[] }).bulkSyncEntries,
+      fromBackup: true,
+    };
+  }
+  return null;
+}
+
   const parseEntries = (): unknown[] | null => {
     setError(null);
     const trimmed = jsonText.trim();
     if (!trimmed) {
-      setError("Paste a JSON array first (or upload a .json file).");
+      setError("Paste a JSON array or Export Backup file first (or upload a .json file).");
       return null;
     }
     try {
       const parsed: unknown = JSON.parse(trimmed);
-      if (!Array.isArray(parsed)) {
-        setError('JSON must be an array of objects: [ { "name": "...", "role": "..." } ].');
+      const extracted = extractBulkEntries(parsed);
+      if (!extracted) {
+        setError('JSON must be an array of objects or an Export Backup JSON containing "bulkSyncEntries".');
         return null;
       }
-      if (parsed.length === 0) {
-        setError("The JSON array is empty.");
+      if (extracted.entries.length === 0) {
+        setError(extracted.fromBackup ? "Backup bulkSyncEntries array is empty." : "The JSON array is empty.");
         return null;
       }
-      if (parsed.length > 100) {
+      if (extracted.entries.length > 100) {
         setError("Maximum 100 entries per batch.");
         return null;
       }
-      return parsed;
+      return extracted.entries;
     } catch {
       setError("Invalid JSON syntax. Check commas, quotes, and brackets.");
       return null;
@@ -142,7 +161,19 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
     if (!file) return;
     try {
       const text = await file.text();
-      setJsonText(text);
+      let nextText = text;
+      let toastMessage = `Loaded ${file.name}. Click Preview Changes to inspect.`;
+      try {
+        const parsed: unknown = JSON.parse(text);
+        const extracted = extractBulkEntries(parsed);
+        if (extracted?.fromBackup) {
+          nextText = JSON.stringify(extracted.entries, null, 2);
+          toastMessage = `Extracted ${extracted.entries.length} entry(ies) from ${file.name} (bulkSyncEntries). Click Preview Changes.`;
+        }
+      } catch {
+        // Leave raw text in place so Preview Changes reports the syntax error clearly.
+      }
+      setJsonText(nextText);
       setPreviewRows(null);
       setPreviewSummary(null);
       setPreviewStale(false);
@@ -150,7 +181,7 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
       setConfirmingApply(false);
       setError(null);
       setSuccess(null);
-      showToast(`Loaded ${file.name}. Click Preview Changes to inspect.`, "info");
+      showToast(toastMessage, "info");
     } catch {
       setError("Could not read that file.");
     } finally {
@@ -274,7 +305,7 @@ export function BulkRoleUpdatePanel({ onApplied }: BulkRoleUpdatePanelProps) {
         <div id={panelId} className="space-y-4 border-t border-[#2c2b28] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-[11px] text-[#8f8a7f]">
-              name/userId + role/roleName/roleId and/or division + optional reason (max 100 rows)
+              array or Export Backup JSON · userId/name + role/roleId and/or division (max 100 rows)
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <input
