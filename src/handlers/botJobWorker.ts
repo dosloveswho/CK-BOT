@@ -20,6 +20,7 @@ import { AnnouncementKind, ApplicationRow, BotJobRow } from "../types";
 import { buildLogEmbed, COLORS, EMBED_LIMITS, formatAgreementVersion, formatStatusBadge } from "../utils/embeds";
 import { logError, logInfo, logWarn, postToLogChannel } from "../utils/logger";
 import { handleMemberCacheUpdate, syncGuildMembersCache } from "./memberRosterSync";
+import { buildPrimaryRoleRefs, mirrorRoleChanges } from "./mirrorRoleSync";
 import { syncGuildRolesCache } from "./roleCacheSync";
 import { escapeMarkdownAndLinks, normalizeInput, sanitizeChannelNameFragment, truncateSafe } from "../utils/sanitize";
 
@@ -198,6 +199,11 @@ async function handleApproveSync(client: Client, job: BotJobRow): Promise<void> 
   const member = memberResult.member;
   await member.roles.add(roleId, `Application ${app.id} approved via web portal`);
   await handleMemberCacheUpdate(member);
+  await mirrorRoleChanges(client, {
+    userId: app.user_id,
+    add: [{ roleId, roleName: role.name }],
+    reason: "Application approved",
+  });
 
   const warnings: string[] = [];
 
@@ -336,6 +342,13 @@ async function handleCkSync(client: Client, job: BotJobRow): Promise<void> {
         warnings.push("Could not remove the granted faction role (check ManageRoles and role hierarchy).");
       }
     }
+    const primaryRoleName =
+      memberResult.ok ? (memberResult.member.guild.roles.cache.get(roleId)?.name ?? null) : null;
+    await mirrorRoleChanges(client, {
+      userId: app.user_id,
+      remove: [{ roleId, roleName: primaryRoleName }],
+      reason: "Member CK",
+    });
   }
 
   const dmWarning = await sendUserDmSafe(
@@ -648,6 +661,14 @@ async function handleRoleChangeSync(client: Client, job: BotJobRow): Promise<voi
   const refreshedMember = await guild.members.fetch({ user: userId, force: true }).catch(() => member);
   await handleMemberCacheUpdate(refreshedMember);
 
+  const mirrorRemoveIds = config.APPROVED_ROLE_IDS.filter((id) => id !== newRoleId);
+  await mirrorRoleChanges(client, {
+    userId,
+    remove: buildPrimaryRoleRefs(guild, mirrorRemoveIds),
+    add: [{ roleId: newRoleId, roleName: targetRole.name }],
+    reason: kind === "promotion" ? "Member promoted" : "Role request approved",
+  });
+
   const heading = kind === "promotion" ? "Member Promoted (Web Portal)" : "Role Request Approved (Web Portal)";
   const sendDm = payload.send_dm !== false;
   const dmText =
@@ -726,6 +747,11 @@ async function handleDirectCkSync(client: Client, job: BotJobRow): Promise<void>
     }
     const refreshedMember = await member.guild.members.fetch({ user: userId, force: true }).catch(() => member);
     await handleMemberCacheUpdate(refreshedMember);
+    await mirrorRoleChanges(client, {
+      userId,
+      remove: buildPrimaryRoleRefs(member.guild, config.APPROVED_ROLE_IDS),
+      reason: "Member CK",
+    });
   }
 
   const dmWarning = await sendUserDmSafe(
@@ -869,6 +895,18 @@ async function handleDivisionRoleSync(client: Client, job: BotJobRow): Promise<v
       await member.roles.add(newRoleId, `Division set to ${divisionName} via web portal`);
     }
   }
+
+  const mirrorDivRemoveIds = removeRoleIds.filter((id) => !protectedSet.has(id));
+  const mirrorDivAdd =
+    newRoleId && SNOWFLAKE_RE.test(newRoleId) && !protectedSet.has(newRoleId)
+      ? buildPrimaryRoleRefs(member.guild, [newRoleId])
+      : [];
+  await mirrorRoleChanges(client, {
+    userId,
+    remove: buildPrimaryRoleRefs(member.guild, mirrorDivRemoveIds),
+    add: mirrorDivAdd,
+    reason: `Division set to ${divisionName}`,
+  });
 
   await BotJobsRepo.complete(job.id, { last_error: warnings.length > 0 ? warnings.join(" ") : null });
 }

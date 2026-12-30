@@ -57,7 +57,17 @@ async function mapWithConcurrency<T, R>(
 }
 
 async function validateStartupConfig(client: Client): Promise<void> {
-  const unexpectedGuilds = Array.from(client.guilds.cache.keys()).filter((id) => id !== config.DISCORD_GUILD_ID);
+  const unexpectedGuilds = Array.from(client.guilds.cache.keys()).filter(
+    (id) => id !== config.DISCORD_GUILD_ID && id !== config.MIRROR_GUILD_ID,
+  );
+  if (config.MIRROR_GUILD_ID && config.MIRROR_GUILD_ID !== config.DISCORD_GUILD_ID) {
+    const mirrorPresent = client.guilds.cache.has(config.MIRROR_GUILD_ID);
+    if (mirrorPresent) {
+      logInfo("Mirror guild connected (hidden from website)");
+    } else {
+      logWarn("Configured MIRROR_GUILD_ID was not found in bot guild cache");
+    }
+  }
   if (unexpectedGuilds.length > 0) {
     logWarn("Bot is present in unexpected guild(s); interactions from them will be rejected", {
       configuredGuildId: config.DISCORD_GUILD_ID,

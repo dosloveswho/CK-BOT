@@ -1,6 +1,7 @@
 import { MessageFlags, ModalSubmitInteraction } from "discord.js";
 import { MODAL_FIELDS, parseCkModalId } from "../customIds";
 import { ApplicationsRepo } from "../db/applicationsRepo";
+import { mirrorRoleChanges } from "../handlers/mirrorRoleSync";
 import { buildLogEmbed, COLORS, formatDiscordTimestamp } from "../utils/embeds";
 import { logError, postToLogChannel } from "../utils/logger";
 import { escapeMarkdownAndLinks, isBlankOrWhitespace, normalizeInput } from "../utils/sanitize";
@@ -117,6 +118,16 @@ export async function handleCkModal(interaction: ModalSubmitInteraction): Promis
           `Character Killed (CK) by ${interaction.user.username} (${interaction.user.id})`,
         );
         roleRemovedStatus = `Removed (<@&${application.assigned_role_id}>)`;
+        await mirrorRoleChanges(interaction.client, {
+          userId: application.user_id,
+          remove: [
+            {
+              roleId: application.assigned_role_id,
+              roleName: guild.roles.cache.get(application.assigned_role_id)?.name ?? null,
+            },
+          ],
+          reason: "Member CK",
+        });
       } catch (err) {
         roleRemovedStatus = `Failed (<@&${application.assigned_role_id}>)`;
         logError("Failed to remove assigned role from CK'd member (check bot permissions/role hierarchy)", err, {

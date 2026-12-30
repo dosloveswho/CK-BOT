@@ -14,6 +14,7 @@ import {
   parseApproveRoleSelectId,
 } from "../customIds";
 import { ApplicationsRepo } from "../db/applicationsRepo";
+import { mirrorRoleChanges } from "../handlers/mirrorRoleSync";
 import { buildLogEmbed, COLORS, formatDiscordTimestamp } from "../utils/embeds";
 import { logError, postToLogChannel } from "../utils/logger";
 import { validateApprovalRole } from "../utils/permissions";
@@ -221,6 +222,11 @@ export async function handleApproveRoleSelect(interaction: RoleSelectMenuInterac
 
   try {
     await applicantMember.roles.add(role.id, `Application approved by ${interaction.user.username} (${interaction.user.id})`);
+    await mirrorRoleChanges(interaction.client, {
+      userId: application.user_id,
+      add: [{ roleId: role.id, roleName: role.name }],
+      reason: "Application approved",
+    });
   } catch (err) {
     logError("Failed to assign approved role (check bot permissions/role hierarchy)", err, {
       applicationId: application.id,

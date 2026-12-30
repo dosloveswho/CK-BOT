@@ -33,6 +33,21 @@ function isAllowedPortalUrl(raw: string): boolean {
 
 const snowflakeSchema = z.string().regex(SNOWFLAKE_RE, "Must be a valid Discord snowflake ID (17-20 digits)");
 
+function parseRoleMap(value: unknown): unknown {
+  if (value === undefined || value === null) return {};
+  if (typeof value === "object" && !Array.isArray(value)) return value;
+  if (typeof value !== "string") return value;
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return {};
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return "__INVALID_JSON__";
+  }
+}
+
+const roleMapSchema = z.record(snowflakeSchema, snowflakeSchema).default({});
+
 const envSchema = z.object({
   DISCORD_TOKEN: z.preprocess(emptyToUndefined, z.string().min(1, "DISCORD_TOKEN is required")),
   DISCORD_CLIENT_ID: z.preprocess(emptyToUndefined, snowflakeSchema),
@@ -47,6 +62,10 @@ const envSchema = z.object({
   // Optional read-only role IDs displayed on the website roster/profile (e.g. leadership ranks)
   // that cannot be assigned via approve, promote, or role requests.
   DISPLAY_ONLY_ROLE_IDS: z.preprocess(parseSnowflakeList, z.array(snowflakeSchema).default([])),
+  // Optional hidden secondary Discord server to mirror role changes to (Railway-only; never shown on website).
+  MIRROR_GUILD_ID: z.preprocess(emptyToUndefined, snowflakeSchema.optional()),
+  // Optional JSON map {"PRIMARY_ROLE_ID":"MIRROR_ROLE_ID"} for role mirroring; falls back to exact role name match.
+  MIRROR_ROLE_MAP: z.preprocess(parseRoleMap, roleMapSchema),
   TICKET_CATEGORY_ID: z.preprocess(emptyToUndefined, snowflakeSchema),
   APPLICATION_LOG_CHANNEL_ID: z.preprocess(emptyToUndefined, snowflakeSchema),
   // Optional dedicated channel for web application notifications and private interview threads.
